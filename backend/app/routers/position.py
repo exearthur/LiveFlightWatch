@@ -23,9 +23,7 @@ CALLSIGN_PATTERN = "^[A-Za-z]{3}[0-9]{1,4}[A-Za-z]{0,2}$"
 MAX_AIRPORT_CODES = 10
 
 
-def build_position_service(
-    settings: Settings, http_client: httpx.AsyncClient
-) -> PositionService:
+def build_position_service(settings: Settings, http_client: httpx.AsyncClient) -> PositionService:
     """Builds the service the route uses. Called once, by the app's lifespan,
     with the HTTP client the lifespan owns."""
     return PositionService(
@@ -64,9 +62,7 @@ async def get_position(
 
 @router.get("/airports", response_model=AirportsResponse)
 async def get_airports(
-    codes: Annotated[
-        str, Query(description="Comma-separated IATA codes, e.g. JFK,LHR")
-    ],
+    codes: Annotated[str, Query(description="Comma-separated IATA codes, e.g. JFK,LHR")],
 ) -> AirportsResponse:
     requested = [code.strip().upper() for code in codes.split(",") if code.strip()]
     if not requested or len(requested) > MAX_AIRPORT_CODES:
@@ -74,9 +70,5 @@ async def get_airports(
             status_code=422,
             detail=f"Give between 1 and {MAX_AIRPORT_CODES} airport codes.",
         )
-    found = [
-        airport
-        for code in dict.fromkeys(requested)
-        if (airport := airport_for_iata(code))
-    ]
+    found = [airport for code in dict.fromkeys(requested) if (airport := airport_for_iata(code))]
     return AirportsResponse(airports=found)

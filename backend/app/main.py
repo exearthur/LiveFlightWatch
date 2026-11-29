@@ -32,9 +32,7 @@ def create_app(
     `rate_limit_clock` is the monotonic clock, in seconds, the per-client
     rate limiters measure their windows with. Tests pass one they control.
     """
-    redactor = SecretRedactor(
-        [settings.aviationstack_api_key, settings.aerodatabox_api_key]
-    )
+    redactor = SecretRedactor([settings.aviationstack_api_key, settings.aerodatabox_api_key])
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -45,9 +43,7 @@ def create_app(
                 app.state.http_client = http_client
                 app.state.flight_service = build_flight_service(settings, http_client)
                 app.state.weather_service = build_weather_service(settings, http_client)
-                app.state.position_service = build_position_service(
-                    settings, http_client
-                )
+                app.state.position_service = build_position_service(settings, http_client)
                 try:
                     yield
                 finally:

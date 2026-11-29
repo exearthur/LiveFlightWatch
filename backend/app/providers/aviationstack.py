@@ -140,9 +140,7 @@ class AviationStackProvider(FlightProvider):
             return f"{summary} ({status}): {self._redactor.excerpt(upstream)}"
 
         if response.status_code == 429 or error_code in _RATE_LIMIT_ERROR_CODES:
-            raise RateLimitError(
-                describe("AviationStack rate limit or monthly quota exceeded")
-            )
+            raise RateLimitError(describe("AviationStack rate limit or monthly quota exceeded"))
 
         if response.status_code != 200:
             raise ProviderError(describe("AviationStack returned an error"))
@@ -171,16 +169,11 @@ class AviationStackProvider(FlightProvider):
         delay_minutes = leg.get("delay") or 0
 
         status = _RAW_STATUS_MAP.get(raw.get("flight_status", ""), "unknown")
-        if (
-            status in ("scheduled", "active")
-            and delay_minutes > DELAY_THRESHOLD_MINUTES
-        ):
+        if status in ("scheduled", "active") and delay_minutes > DELAY_THRESHOLD_MINUTES:
             status = "delayed"
 
         flight_number = (
-            _clean(flight_info.get("iata"))
-            or _clean(flight_info.get("number"))
-            or "Unknown"
+            _clean(flight_info.get("iata")) or _clean(flight_info.get("number")) or "Unknown"
         )
 
         # Each leg's times are in that leg's airport's zone; see _to_instant.
@@ -198,19 +191,13 @@ class AviationStackProvider(FlightProvider):
         # The aircraft transmits the operating flight's designator, so a
         # codeshare's callsign comes from the flight it is sold on.
         codeshared = flight_info.get("codeshared") or {}
-        callsign = _clean(codeshared.get("flight_icao")) or _clean(
-            flight_info.get("icao")
-        )
+        callsign = _clean(codeshared.get("flight_icao")) or _clean(flight_info.get("icao"))
 
         return Flight(
             flight_number=flight_number,
             airline=_clean(airline.get("name")),
-            origin=Airport(
-                iata=departure.get("iata", ""), name=_clean(departure.get("airport"))
-            ),
-            destination=Airport(
-                iata=arrival.get("iata", ""), name=_clean(arrival.get("airport"))
-            ),
+            origin=Airport(iata=departure.get("iata", ""), name=_clean(departure.get("airport"))),
+            destination=Airport(iata=arrival.get("iata", ""), name=_clean(arrival.get("airport"))),
             scheduled_time=_to_instant(leg.get("scheduled"), zone),
             estimated_time=_to_instant(leg.get("estimated"), zone),
             actual_time=_to_instant(leg.get("actual"), zone),

@@ -66,9 +66,7 @@ def parse_aircraft(raw: dict[str, Any]) -> Aircraft | None:
 
 
 class AdsbLolClient:
-    def __init__(
-        self, client: httpx.AsyncClient, base_url: str = DEFAULT_BASE_URL
-    ) -> None:
+    def __init__(self, client: httpx.AsyncClient, base_url: str = DEFAULT_BASE_URL) -> None:
         # The app's shared client (see app/main.py); its creator closes it.
         self._client = client
         self._base_url = base_url.rstrip("/")
@@ -109,9 +107,6 @@ class AdsbLolClient:
         ]
         # Prefer an exact callsign match, then the freshest position.
         found.sort(
-            key=lambda a: (
-                a.callsign != wanted,
-                a.position_age_s if a.position_age_s is not None else 1e9,
-            )
+            key=lambda a: (a.callsign != wanted, a.position_age_s if a.position_age_s is not None else 1e9)
         )
         return found[0] if found else None

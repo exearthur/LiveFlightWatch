@@ -84,21 +84,8 @@ def test_clean_passes_through_real_value():
 
 
 def test_clean_normalizes_placeholder_strings_to_none():
-    for placeholder in [
-        "",
-        "n/a",
-        "N/A",
-        "na",
-        "NA",
-        "unknown",
-        "empty",
-        "none",
-        "null",
-        "  empty  ",
-    ]:
-        assert _clean(placeholder) is None, (
-            f"expected {placeholder!r} to be cleaned to None"
-        )
+    for placeholder in ["", "n/a", "N/A", "na", "NA", "unknown", "empty", "none", "null", "  empty  "]:
+        assert _clean(placeholder) is None, f"expected {placeholder!r} to be cleaned to None"
 
 
 # --- _to_flight(): departures --------------------------------------------

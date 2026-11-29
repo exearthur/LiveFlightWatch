@@ -90,9 +90,7 @@ def _utc_offset(value: Any) -> str | None:
     local = _parse_datetime(_dict(value).get("local"))
     if utc is None or local is None:
         return None
-    offset = local.replace(tzinfo=None) - utc.astimezone(timezone.utc).replace(
-        tzinfo=None
-    )
+    offset = local.replace(tzinfo=None) - utc.astimezone(timezone.utc).replace(tzinfo=None)
     stated = local.utcoffset()
     if stated is not None and stated != offset:
         # The local half names an offset that is not the gap between the two
@@ -156,9 +154,7 @@ class AeroDataBoxProvider(FlightProvider):
         if payload is None:
             return []
         if not isinstance(payload, dict):
-            raise ProviderError(
-                "AeroDataBox returned an unexpected airport-board response"
-            )
+            raise ProviderError("AeroDataBox returned an unexpected airport-board response")
 
         here = Airport(iata=airport)
         flights: list[Flight] = []
@@ -169,9 +165,7 @@ class AeroDataBoxProvider(FlightProvider):
                 origin, destination = here, there
             else:
                 origin, destination = there, here
-            flights.append(
-                self._to_flight(_dict(raw), movement, origin, destination, flight_type)
-            )
+            flights.append(self._to_flight(_dict(raw), movement, origin, destination, flight_type))
         return flights
 
     async def get_flight_by_number(self, flight_number: str) -> list[Flight]:
@@ -188,9 +182,7 @@ class AeroDataBoxProvider(FlightProvider):
         if payload is None:
             return []
         if not isinstance(payload, list):
-            raise ProviderError(
-                "AeroDataBox returned an unexpected flight-status response"
-            )
+            raise ProviderError("AeroDataBox returned an unexpected flight-status response")
 
         flights: list[Flight] = []
         for raw in payload:
@@ -240,12 +232,12 @@ class AeroDataBoxProvider(FlightProvider):
             # Only built on a failure: redacting a full, successful response
             # body on every call would be wasted work.
             upstream = _text(_dict(payload).get("message")) or response.text
-            return f"{summary} (status {response.status_code}): {self._redactor.excerpt(upstream)}"
+            return (
+                f"{summary} (status {response.status_code}): {self._redactor.excerpt(upstream)}"
+            )
 
         if response.status_code == 429:
-            raise RateLimitError(
-                describe("AeroDataBox rate limit or monthly quota exceeded")
-            )
+            raise RateLimitError(describe("AeroDataBox rate limit or monthly quota exceeded"))
 
         if response.status_code != 200:
             raise ProviderError(describe("AeroDataBox returned an error"))
@@ -266,9 +258,7 @@ class AeroDataBoxProvider(FlightProvider):
         raw_status = _text(raw.get("status")) or "Unknown"
         scheduled = _parse_time(leg.get("scheduledTime"))
         # The gate time when the provider has one, otherwise the runway time.
-        revised = _parse_time(leg.get("revisedTime")) or _parse_time(
-            leg.get("runwayTime")
-        )
+        revised = _parse_time(leg.get("revisedTime")) or _parse_time(leg.get("runwayTime"))
 
         status: FlightStatus = _RAW_STATUS_MAP.get(raw_status, "unknown")
         if (
@@ -279,9 +269,7 @@ class AeroDataBoxProvider(FlightProvider):
         ):
             status = "delayed"
 
-        happened = (
-            _DEPARTED_STATUSES if flight_type == "departures" else _ARRIVED_STATUSES
-        )
+        happened = _DEPARTED_STATUSES if flight_type == "departures" else _ARRIVED_STATUSES
 
         # The zone to show this leg's times in. Its name is only known when
         # the leg carries its own airport, as a flight-status leg does. On an

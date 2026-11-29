@@ -39,17 +39,13 @@ AIRBORNE = {
 # ── Callsigns from the flight providers ──────────────────────────────
 
 CAPTURE = json.loads(
-    (
-        Path(__file__).parent / "fixtures" / "aviationstack_atl_departures.json"
-    ).read_text(encoding="utf-8")
+    (Path(__file__).parent / "fixtures" / "aviationstack_atl_departures.json").read_text(
+        encoding="utf-8"
+    )
 )
-ROWS: dict[str, dict[str, Any]] = {
-    row["flight"]["iata"]: row for row in CAPTURE["data"]
-}
+ROWS: dict[str, dict[str, Any]] = {row["flight"]["iata"]: row for row in CAPTURE["data"]}
 AVIATIONSTACK = AviationStackProvider(
-    api_key="test-key",
-    base_url="https://example.invalid",
-    client=MagicMock(spec=httpx.AsyncClient),
+    api_key="test-key", base_url="https://example.invalid", client=MagicMock(spec=httpx.AsyncClient)
 )
 
 
@@ -63,19 +59,13 @@ def test_aviationstack_codeshare_callsign_is_the_operating_flights():
 
 
 def test_aviationstack_callsign_is_none_without_a_designator():
-    row = {
-        **ROWS["DL2204"],
-        "flight": {"iata": "DL2204", "icao": None, "codeshared": None},
-    }
+    row = {**ROWS["DL2204"], "flight": {"iata": "DL2204", "icao": None, "codeshared": None}}
     assert AVIATIONSTACK._to_flight(row, "departures").callsign is None
 
 
 def test_aerodatabox_reads_the_call_sign():
     status = {
-        "departure": {
-            "airport": {"iata": "JFK"},
-            "scheduledTime": {"utc": "2026-11-13 15:00Z"},
-        },
+        "departure": {"airport": {"iata": "JFK"}, "scheduledTime": {"utc": "2026-11-13 15:00Z"}},
         "arrival": {"airport": {"iata": "LAX"}},
         "number": "DL 123",
         "callSign": "dal123",
@@ -87,9 +77,7 @@ def test_aerodatabox_reads_the_call_sign():
     response.status_code = 200
     response.json.return_value = [status]
     client.get.return_value = response
-    provider = AeroDataBoxProvider(
-        api_key="k", base_url="https://adb.invalid", client=client
-    )
+    provider = AeroDataBoxProvider(api_key="k", base_url="https://adb.invalid", client=client)
 
     [flight] = asyncio.run(provider.get_flight_by_number("DL123"))
 
@@ -219,9 +207,7 @@ class _FakeSource:
 
 
 def _service(source) -> PositionService:
-    return PositionService(
-        source=source, cache=TTLCache(ttl_seconds=60), clock=lambda: FETCHED_AT
-    )
+    return PositionService(source=source, cache=TTLCache(ttl_seconds=60), clock=lambda: FETCHED_AT)
 
 
 def test_shares_one_lookup_per_callsign_while_cached():

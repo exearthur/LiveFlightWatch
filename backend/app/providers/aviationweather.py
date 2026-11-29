@@ -69,9 +69,7 @@ def _clouds(report: dict[str, Any]) -> list[CloudLayer]:
             continue
         cover = _text(layer.get("cover"))
         if cover:
-            result.append(
-                CloudLayer(cover=cover.upper(), base_ft=_whole(layer.get("base")))
-            )
+            result.append(CloudLayer(cover=cover.upper(), base_ft=_whole(layer.get("base"))))
     return result
 
 
@@ -86,9 +84,7 @@ def parse_metar(report: dict[str, Any]) -> Weather | None:
 
     # "VRB" for a variable direction; a number otherwise.
     wind_direction = report.get("wdir")
-    variable = (
-        isinstance(wind_direction, str) and wind_direction.strip().upper() == "VRB"
-    )
+    variable = isinstance(wind_direction, str) and wind_direction.strip().upper() == "VRB"
 
     category = _text(report.get("fltCat"))
     return Weather(
@@ -110,9 +106,7 @@ def parse_metar(report: dict[str, Any]) -> Weather | None:
 
 
 class AviationWeatherClient:
-    def __init__(
-        self, client: httpx.AsyncClient, base_url: str = DEFAULT_BASE_URL
-    ) -> None:
+    def __init__(self, client: httpx.AsyncClient, base_url: str = DEFAULT_BASE_URL) -> None:
         # The app's shared client (see app/main.py); its creator closes it.
         self._client = client
         self._base_url = base_url.rstrip("/")
@@ -144,13 +138,9 @@ class AviationWeatherClient:
         try:
             payload = response.json()
         except ValueError:
-            raise ProviderError(
-                "aviationweather.gov returned a non-JSON response"
-            ) from None
+            raise ProviderError("aviationweather.gov returned a non-JSON response") from None
         if not isinstance(payload, list):
-            raise ProviderError(
-                "aviationweather.gov returned an unexpected METAR response"
-            )
+            raise ProviderError("aviationweather.gov returned an unexpected METAR response")
 
         for report in payload:
             if isinstance(report, dict):

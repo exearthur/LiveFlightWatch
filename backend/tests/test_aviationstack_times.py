@@ -27,13 +27,11 @@ PROVIDER = AviationStackProvider(
 )
 
 CAPTURE = json.loads(
-    (
-        Path(__file__).parent / "fixtures" / "aviationstack_atl_departures.json"
-    ).read_text(encoding="utf-8")
+    (Path(__file__).parent / "fixtures" / "aviationstack_atl_departures.json").read_text(
+        encoding="utf-8"
+    )
 )
-CAPTURED_ROWS: dict[str, dict[str, Any]] = {
-    row["flight"]["iata"]: row for row in CAPTURE["data"]
-}
+CAPTURED_ROWS: dict[str, dict[str, Any]] = {row["flight"]["iata"]: row for row in CAPTURE["data"]}
 
 
 def _utc(year: int, month: int, day: int, hour: int, minute: int) -> datetime:
@@ -97,9 +95,7 @@ def test_captured_arrival_time_is_read_in_the_arrival_airports_zone() -> None:
     assert arrival.scheduled_time == _utc(2026, 11, 13, 20, 45)
     assert arrival.timezone == "Asia/Seoul"
     assert departure.scheduled_time is not None
-    assert arrival.scheduled_time - departure.scheduled_time == timedelta(
-        hours=15, minutes=55
-    )
+    assert arrival.scheduled_time - departure.scheduled_time == timedelta(hours=15, minutes=55)
 
 
 def test_captured_morning_departures_keep_their_wall_clock_time() -> None:
@@ -197,12 +193,8 @@ def test_wall_clock_time_in_the_skipped_hour_moves_forward_by_the_gap() -> None:
 
 
 def test_zone_without_daylight_saving_is_unaffected_by_the_date() -> None:
-    summer = PROVIDER._to_flight(
-        _row("Asia/Seoul", "2026-07-01T05:45:00+00:00"), "departures"
-    )
-    winter = PROVIDER._to_flight(
-        _row("Asia/Seoul", "2026-12-01T05:45:00+00:00"), "departures"
-    )
+    summer = PROVIDER._to_flight(_row("Asia/Seoul", "2026-07-01T05:45:00+00:00"), "departures")
+    winter = PROVIDER._to_flight(_row("Asia/Seoul", "2026-12-01T05:45:00+00:00"), "departures")
 
     assert summer.scheduled_time == _utc(2026, 6, 30, 20, 45)
     assert winter.scheduled_time == _utc(2026, 11, 30, 20, 45)
@@ -211,9 +203,7 @@ def test_zone_without_daylight_saving_is_unaffected_by_the_date() -> None:
 # --- missing or unusable input ---------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "zone", [None, "", "   ", "Mars/Olympus_Mons", "America", "../etc/passwd", 5]
-)
+@pytest.mark.parametrize("zone", [None, "", "   ", "Mars/Olympus_Mons", "America", "../etc/passwd", 5])
 def test_times_are_dropped_when_the_leg_has_no_usable_zone(
     zone: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -250,9 +240,7 @@ def test_missing_leg_does_not_break_the_mapping() -> None:
     assert flight.timezone is None
 
 
-@pytest.mark.parametrize(
-    "value", [None, "", "not a time", 1763000000, "2026-13-45T99:00:00+00:00"]
-)
+@pytest.mark.parametrize("value", [None, "", "not a time", 1763000000, "2026-13-45T99:00:00+00:00"])
 def test_unparseable_time_becomes_none(value: Any) -> None:
     flight = PROVIDER._to_flight(_row("America/New_York", value), "departures")
 
@@ -263,9 +251,7 @@ def test_unparseable_time_becomes_none(value: Any) -> None:
 
 @pytest.mark.parametrize("value", ["2026-11-12T23:50:00Z", "2026-11-12T23:50:00"])
 def test_other_spellings_of_no_offset_are_wall_clock_too(value: str) -> None:
-    assert _to_instant(value, load_zone("America/New_York")) == _utc(
-        2026, 11, 13, 4, 50
-    )
+    assert _to_instant(value, load_zone("America/New_York")) == _utc(2026, 11, 13, 4, 50)
 
 
 def test_value_with_a_real_offset_is_taken_as_the_instant_it_states() -> None:
@@ -273,7 +259,5 @@ def test_value_with_a_real_offset_is_taken_as_the_instant_it_states() -> None:
     # the `+00:00` mislabelling, so it is believed, with or without a zone.
     value = "2026-11-12T23:50:00-05:00"
 
-    assert _to_instant(value, load_zone("America/Los_Angeles")) == _utc(
-        2026, 11, 13, 4, 50
-    )
+    assert _to_instant(value, load_zone("America/Los_Angeles")) == _utc(2026, 11, 13, 4, 50)
     assert _to_instant(value, None) == _utc(2026, 11, 13, 4, 50)

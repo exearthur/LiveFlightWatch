@@ -110,9 +110,7 @@ def test_leaves_out_missing_and_unknown_fields():
     assert weather.flight_category is None
     assert weather.temperature_c is None
     assert weather.wind_speed_kt is None
-    assert [c.model_dump() for c in weather.clouds] == [
-        {"cover": "CLR", "base_ft": None}
-    ]
+    assert [c.model_dump() for c in weather.clouds] == [{"cover": "CLR", "base_ft": None}]
 
 
 @pytest.mark.parametrize("missing", ["icaoId", "rawOb"])
@@ -122,9 +120,7 @@ def test_rejects_a_report_without_its_essentials(missing):
 
 
 def test_rejects_a_report_without_a_time():
-    report = {
-        k: v for k, v in KJFK_REPORT.items() if k not in ("obsTime", "reportTime")
-    }
+    report = {k: v for k, v in KJFK_REPORT.items() if k not in ("obsTime", "reportTime")}
     assert parse_metar(report) is None
 
 
@@ -132,9 +128,7 @@ def test_rejects_a_report_without_a_time():
 
 
 def _client(handler) -> AviationWeatherClient:
-    return AviationWeatherClient(
-        httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    )
+    return AviationWeatherClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
 
 def test_asks_for_the_station_as_json_and_identifies_itself():
@@ -158,9 +152,7 @@ def test_no_content_means_no_report():
 
 
 def test_an_empty_list_means_no_report():
-    weather = asyncio.run(
-        _client(lambda r: httpx.Response(200, json=[])).get_metar("KJFK")
-    )
+    weather = asyncio.run(_client(lambda r: httpx.Response(200, json=[])).get_metar("KJFK"))
     assert weather is None
 
 
@@ -305,9 +297,7 @@ def test_route_maps_upstream_failures_like_the_flight_routes(monkeypatch):
             raise RateLimitError("limit")
 
     service = WeatherService(
-        source=_Failing(),
-        reports=TTLCache(ttl_seconds=1),
-        no_report=TTLCache(ttl_seconds=1),
+        source=_Failing(), reports=TTLCache(ttl_seconds=1), no_report=TTLCache(ttl_seconds=1)
     )
     monkeypatch.setitem(app.dependency_overrides, get_weather_service, lambda: service)
 

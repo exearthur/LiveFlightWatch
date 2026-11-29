@@ -35,9 +35,7 @@ class _Clock:
 
 def test_limiter_allows_the_limit_then_refuses_with_time_left() -> None:
     clock = _Clock()
-    limiter = FixedWindowRateLimiter(
-        limit=3, window_seconds=60, max_clients=10, clock=clock
-    )
+    limiter = FixedWindowRateLimiter(limit=3, window_seconds=60, max_clients=10, clock=clock)
 
     assert [limiter.hit("a") for _ in range(3)] == [None, None, None]
     clock.advance(20)
@@ -46,9 +44,7 @@ def test_limiter_allows_the_limit_then_refuses_with_time_left() -> None:
 
 def test_limiter_opens_a_new_window_once_the_old_one_closes() -> None:
     clock = _Clock()
-    limiter = FixedWindowRateLimiter(
-        limit=1, window_seconds=60, max_clients=10, clock=clock
-    )
+    limiter = FixedWindowRateLimiter(limit=1, window_seconds=60, max_clients=10, clock=clock)
 
     assert limiter.hit("a") is None
     assert limiter.hit("a") is not None
@@ -58,9 +54,7 @@ def test_limiter_opens_a_new_window_once_the_old_one_closes() -> None:
 
 def test_refused_hits_do_not_extend_the_wait() -> None:
     clock = _Clock()
-    limiter = FixedWindowRateLimiter(
-        limit=1, window_seconds=60, max_clients=10, clock=clock
-    )
+    limiter = FixedWindowRateLimiter(limit=1, window_seconds=60, max_clients=10, clock=clock)
     limiter.hit("a")
 
     for _ in range(5):
@@ -72,9 +66,7 @@ def test_refused_hits_do_not_extend_the_wait() -> None:
 
 
 def test_limiter_counts_each_key_separately() -> None:
-    limiter = FixedWindowRateLimiter(
-        limit=1, window_seconds=60, max_clients=10, clock=_Clock()
-    )
+    limiter = FixedWindowRateLimiter(limit=1, window_seconds=60, max_clients=10, clock=_Clock())
 
     assert limiter.hit("a") is None
     assert limiter.hit("b") is None
@@ -83,9 +75,7 @@ def test_limiter_counts_each_key_separately() -> None:
 
 def test_limiter_never_tracks_more_than_max_clients() -> None:
     clock = _Clock()
-    limiter = FixedWindowRateLimiter(
-        limit=1, window_seconds=60, max_clients=3, clock=clock
-    )
+    limiter = FixedWindowRateLimiter(limit=1, window_seconds=60, max_clients=3, clock=clock)
 
     for key in "abcdef":
         limiter.hit(key)
@@ -98,9 +88,7 @@ def test_limiter_never_tracks_more_than_max_clients() -> None:
 
 def test_closed_windows_are_dropped_when_a_new_key_arrives() -> None:
     clock = _Clock()
-    limiter = FixedWindowRateLimiter(
-        limit=1, window_seconds=60, max_clients=10, clock=clock
-    )
+    limiter = FixedWindowRateLimiter(limit=1, window_seconds=60, max_clients=10, clock=clock)
     limiter.hit("a")
     limiter.hit("b")
     clock.advance(61)
@@ -132,14 +120,9 @@ def test_forwarded_for_is_ignored_without_trusted_proxies() -> None:
 
 def test_client_is_the_entry_the_outermost_trusted_proxy_added() -> None:
     # The client forged the first entry; our one proxy appended the real one.
+    assert client_key("10.0.0.1", ["1.2.3.4, 203.0.113.9"], trusted_proxy_hops=1) == "203.0.113.9"
     assert (
-        client_key("10.0.0.1", ["1.2.3.4, 203.0.113.9"], trusted_proxy_hops=1)
-        == "203.0.113.9"
-    )
-    assert (
-        client_key(
-            "10.0.0.1", ["1.2.3.4", "203.0.113.9, 10.0.0.2"], trusted_proxy_hops=2
-        )
+        client_key("10.0.0.1", ["1.2.3.4", "203.0.113.9, 10.0.0.2"], trusted_proxy_hops=2)
         == "203.0.113.9"
     )
 
@@ -201,9 +184,7 @@ def _app(clock: _Clock, **limits: int) -> tuple[FastAPI, _CountingProvider]:
         rate_limit_clock=clock,
     )
     provider = _CountingProvider()
-    service = FlightService(
-        provider=provider, cache=TTLCache[FlightSnapshot](ttl_seconds=300)
-    )
+    service = FlightService(provider=provider, cache=TTLCache[FlightSnapshot](ttl_seconds=300))
     app.dependency_overrides[get_flight_service] = lambda: service
     return app, provider
 
@@ -234,9 +215,7 @@ def client_for(clock: _Clock) -> Iterator[MakeClient]:
 
 
 @pytest.mark.parametrize("code", ["QQQ", "zzz"])
-def test_unknown_airport_is_404_without_an_upstream_call(
-    client_for: MakeClient, code: str
-) -> None:
+def test_unknown_airport_is_404_without_an_upstream_call(client_for: MakeClient, code: str) -> None:
     client, provider = client_for()
 
     response = client.get("/api/flights", params={"airport": code})
@@ -256,15 +235,10 @@ def test_known_airport_in_any_case_reaches_the_provider(client_for: MakeClient) 
     assert provider.calls == ["JFK"]
 
 
-def test_too_many_requests_is_429_with_retry_after(
-    client_for: MakeClient, clock: _Clock
-) -> None:
+def test_too_many_requests_is_429_with_retry_after(client_for: MakeClient, clock: _Clock) -> None:
     client, _ = client_for(requests=3)
 
-    statuses = [
-        client.get("/api/flights", params={"airport": "JFK"}).status_code
-        for _ in range(3)
-    ]
+    statuses = [client.get("/api/flights", params={"airport": "JFK"}).status_code for _ in range(3)]
     clock.advance(15)
     refused = client.get("/api/flights", params={"airport": "JFK"})
 

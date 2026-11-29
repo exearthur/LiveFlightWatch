@@ -24,9 +24,7 @@ UNKNOWN_AIRPORT_DETAIL = "There is no weather station on record for that airport
 NO_REPORT_DETAIL = "That airport has no current weather report."
 
 
-def build_weather_service(
-    settings: Settings, http_client: httpx.AsyncClient
-) -> WeatherService:
+def build_weather_service(settings: Settings, http_client: httpx.AsyncClient) -> WeatherService:
     """Builds the service the route uses. Called once, by the app's lifespan,
     with the HTTP client the lifespan owns."""
     return WeatherService(

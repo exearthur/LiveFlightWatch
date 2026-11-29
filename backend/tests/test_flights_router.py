@@ -55,9 +55,7 @@ class _FakeService:
 
 
 def test_invalid_airport_code_returns_422():
-    response = client.get(
-        "/api/flights", params={"airport": "TOOLONG", "type": "departures"}
-    )
+    response = client.get("/api/flights", params={"airport": "TOOLONG", "type": "departures"})
 
     assert response.status_code == 422
 
@@ -72,9 +70,7 @@ def test_provider_error_is_mapped_to_502(monkeypatch):
     fake_service = _FakeService(error=ProviderError("upstream failed"))
     _use_service(monkeypatch, fake_service)
 
-    response = client.get(
-        "/api/flights", params={"airport": "JFK", "type": "departures"}
-    )
+    response = client.get("/api/flights", params={"airport": "JFK", "type": "departures"})
 
     assert response.status_code == 502
     # the client gets a fixed message; the provider's own goes to the log
@@ -86,9 +82,7 @@ def test_rate_limit_error_is_mapped_to_429(monkeypatch):
     fake_service = _FakeService(error=RateLimitError("monthly quota exceeded"))
     _use_service(monkeypatch, fake_service)
 
-    response = client.get(
-        "/api/flights", params={"airport": "JFK", "type": "departures"}
-    )
+    response = client.get("/api/flights", params={"airport": "JFK", "type": "departures"})
 
     assert response.status_code == 429
     assert response.json() == {"detail": RATE_LIMIT_DETAIL}
@@ -106,9 +100,7 @@ def test_valid_request_returns_flights_response(monkeypatch):
     fake_service = _FakeService(response=sample_response)
     _use_service(monkeypatch, fake_service)
 
-    response = client.get(
-        "/api/flights", params={"airport": "jfk", "type": "departures"}
-    )
+    response = client.get("/api/flights", params={"airport": "jfk", "type": "departures"})
 
     assert response.status_code == 200
     body = response.json()
@@ -143,9 +135,7 @@ def test_flight_type_defaults_to_departures(monkeypatch):
 
 
 def test_lookup_invalid_flight_number_returns_422():
-    response = client.get(
-        "/api/flights/lookup", params={"flight_number": "!!invalid!!"}
-    )
+    response = client.get("/api/flights/lookup", params={"flight_number": "!!invalid!!"})
 
     assert response.status_code == 422
 
@@ -235,9 +225,7 @@ class _StubProvider(FlightProvider):
 @pytest.mark.parametrize(
     ("path", "params"),
     [
-        pytest.param(
-            "/api/flights", {"airport": "JFK", "type": "departures"}, id="airport"
-        ),
+        pytest.param("/api/flights", {"airport": "JFK", "type": "departures"}, id="airport"),
         pytest.param("/api/flights/lookup", {"flight_number": "AA100"}, id="lookup"),
     ],
 )
@@ -251,9 +239,7 @@ def test_cached_response_reports_the_original_fetch_time(
     cache: TTLCache[FlightSnapshot] = TTLCache(
         ttl_seconds=300, clock=lambda: elapsed.total_seconds()
     )
-    service = FlightService(
-        provider=provider, cache=cache, clock=lambda: fetched + elapsed
-    )
+    service = FlightService(provider=provider, cache=cache, clock=lambda: fetched + elapsed)
     _use_service(monkeypatch, service)
 
     first = client.get(path, params=params).json()

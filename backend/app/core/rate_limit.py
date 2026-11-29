@@ -29,9 +29,7 @@ class ClientRateLimitedError(Exception):
     """
 
     def __init__(self, retry_after_seconds: float) -> None:
-        super().__init__(
-            f"Client rate limit exceeded; retry in {retry_after_seconds:.0f}s"
-        )
+        super().__init__(f"Client rate limit exceeded; retry in {retry_after_seconds:.0f}s")
         self.retry_after_seconds = retry_after_seconds
 
 
@@ -73,9 +71,7 @@ def client_key(
     not come through the proxies as configured, so nothing in the header can
     be relied on.
     """
-    peer = (
-        _normalise_address(peer_address) if peer_address else None
-    ) or UNKNOWN_CLIENT
+    peer = (_normalise_address(peer_address) if peer_address else None) or UNKNOWN_CLIENT
     if trusted_proxy_hops <= 0:
         return peer
     entries = [entry.strip() for value in forwarded_for for entry in value.split(",")]

@@ -20,9 +20,7 @@ from app.providers.base import ProviderError, RateLimitError
 BASE_URL = "https://aerodatabox.example.invalid"
 
 
-def _make_response(
-    status_code: int = 200, json_body: Any = None, text: str = ""
-) -> MagicMock:
+def _make_response(status_code: int = 200, json_body: Any = None, text: str = "") -> MagicMock:
     response = MagicMock(spec=httpx.Response)
     response.status_code = status_code
     if json_body is not None:
@@ -33,9 +31,7 @@ def _make_response(
     return response
 
 
-def _mock_client(
-    response: MagicMock | None = None, error: Exception | None = None
-) -> AsyncMock:
+def _mock_client(response: MagicMock | None = None, error: Exception | None = None) -> AsyncMock:
     """Stands in for the app's shared `httpx.AsyncClient`, with
     `client.get(...)` resolving to `response` or raising."""
     client = AsyncMock(spec=httpx.AsyncClient)
@@ -56,9 +52,7 @@ def _get_flights(
     return asyncio.run(_provider(client).get_flights(airport, flight_type))
 
 
-def _get_flight_by_number(
-    client: AsyncMock, flight_number: str = "DL123"
-) -> list[Flight]:
+def _get_flight_by_number(client: AsyncMock, flight_number: str = "DL123") -> list[Flight]:
     return asyncio.run(_provider(client).get_flight_by_number(flight_number))
 
 
@@ -93,11 +87,7 @@ def _flight_status(**overrides: Any) -> dict[str, Any]:
     """One FlightContract, as returned by the flight-status endpoint."""
     flight: dict[str, Any] = {
         "departure": {
-            "airport": {
-                "icao": "KJFK",
-                "iata": "JFK",
-                "name": "New York John F Kennedy",
-            },
+            "airport": {"icao": "KJFK", "iata": "JFK", "name": "New York John F Kennedy"},
             "scheduledTime": _time("2026-11-13 15:00Z", "2026-11-13 10:00-05:00"),
             "revisedTime": _time("2026-11-13 15:04Z", "2026-11-13 10:04-05:00"),
             "terminal": "4",
@@ -165,9 +155,7 @@ def test_requests_authenticate_with_rapidapi_headers_not_query_params() -> None:
 def test_trailing_slash_on_base_url_does_not_double_up() -> None:
     client = _mock_client(_make_response(json_body={"departures": []}))
 
-    asyncio.run(
-        _provider(client, base_url=f"{BASE_URL}/").get_flights("JFK", "departures")
-    )
+    asyncio.run(_provider(client, base_url=f"{BASE_URL}/").get_flights("JFK", "departures"))
 
     args, _ = client.get.call_args
     assert args[0] == f"{BASE_URL}/flights/airports/iata/JFK"
@@ -200,11 +188,7 @@ def test_departure_row_maps_to_flight() -> None:
 
 def test_arrival_row_maps_queried_airport_as_destination() -> None:
     row = _board_row(status="Arrived")
-    row["movement"]["airport"] = {
-        "icao": "EGLL",
-        "iata": "LHR",
-        "name": "London Heathrow",
-    }
+    row["movement"]["airport"] = {"icao": "EGLL", "iata": "LHR", "name": "London Heathrow"}
     client = _mock_client(_make_response(json_body={"arrivals": [row]}))
 
     flights = _get_flights(client, "JFK", "arrivals")
@@ -232,9 +216,7 @@ def test_only_the_requested_direction_is_returned() -> None:
 
 def test_null_direction_list_returns_no_flights() -> None:
     # the spec marks both `departures` and `arrivals` as nullable
-    client = _mock_client(
-        _make_response(json_body={"departures": None, "arrivals": None})
-    )
+    client = _mock_client(_make_response(json_body={"departures": None, "arrivals": None}))
 
     assert _get_flights(client, "JFK", "departures") == []
 
@@ -277,12 +259,7 @@ def test_runway_time_is_used_when_there_is_no_revised_time() -> None:
 
 
 def test_missing_optional_objects_do_not_break_mapping() -> None:
-    row = {
-        "number": "DL 123",
-        "status": "Unknown",
-        "codeshareStatus": "Unknown",
-        "isCargo": False,
-    }
+    row = {"number": "DL 123", "status": "Unknown", "codeshareStatus": "Unknown", "isCargo": False}
     client = _mock_client(_make_response(json_body={"departures": [row]}))
 
     flight = _get_flights(client)[0]
@@ -304,12 +281,7 @@ def test_unparseable_time_becomes_none() -> None:
 
 @pytest.mark.parametrize(
     "utc_value",
-    [
-        "2026-11-13 15:00Z",
-        "2026-11-13T15:00:00Z",
-        "2026-11-13T15:00:00+00:00",
-        "2026-11-13 15:00",
-    ],
+    ["2026-11-13 15:00Z", "2026-11-13T15:00:00Z", "2026-11-13T15:00:00+00:00", "2026-11-13 15:00"],
 )
 def test_utc_time_is_read_in_each_iso_8601_spelling(utc_value: str) -> None:
     # the spec only says `date-time`; a value without an offset is taken as
@@ -324,9 +296,7 @@ def test_utc_time_is_read_in_each_iso_8601_spelling(utc_value: str) -> None:
 
 
 def test_blank_flight_number_falls_back_to_unknown() -> None:
-    client = _mock_client(
-        _make_response(json_body={"departures": [_board_row(number=" ")]})
-    )
+    client = _mock_client(_make_response(json_body={"departures": [_board_row(number=" ")]}))
 
     assert _get_flights(client)[0].flight_number == "Unknown"
 
@@ -354,18 +324,14 @@ def test_blank_flight_number_falls_back_to_unknown() -> None:
     ],
 )
 def test_raw_status_is_normalized(raw_status: str, expected: str) -> None:
-    client = _mock_client(
-        _make_response(json_body={"departures": [_board_row(status=raw_status)]})
-    )
+    client = _mock_client(_make_response(json_body={"departures": [_board_row(status=raw_status)]}))
 
     assert _get_flights(client)[0].status == expected
 
 
 def test_revised_time_over_threshold_marks_scheduled_flight_delayed() -> None:
     row = _board_row(status="Expected")
-    row["movement"]["revisedTime"] = _time(
-        "2026-11-13 15:16Z", "2026-11-13 10:16-05:00"
-    )
+    row["movement"]["revisedTime"] = _time("2026-11-13 15:16Z", "2026-11-13 10:16-05:00")
     client = _mock_client(_make_response(json_body={"departures": [row]}))
 
     assert _get_flights(client)[0].status == "delayed"
@@ -373,9 +339,7 @@ def test_revised_time_over_threshold_marks_scheduled_flight_delayed() -> None:
 
 def test_revised_time_at_threshold_does_not_mark_delayed() -> None:
     row = _board_row(status="Expected")
-    row["movement"]["revisedTime"] = _time(
-        "2026-11-13 15:15Z", "2026-11-13 10:15-05:00"
-    )
+    row["movement"]["revisedTime"] = _time("2026-11-13 15:15Z", "2026-11-13 10:15-05:00")
     client = _mock_client(_make_response(json_body={"departures": [row]}))
 
     assert _get_flights(client)[0].status == "scheduled"
@@ -383,9 +347,7 @@ def test_revised_time_at_threshold_does_not_mark_delayed() -> None:
 
 def test_late_revised_time_does_not_override_a_finished_flight() -> None:
     row = _board_row(status="Arrived")
-    row["movement"]["revisedTime"] = _time(
-        "2026-11-13 16:30Z", "2026-11-13 11:30-05:00"
-    )
+    row["movement"]["revisedTime"] = _time("2026-11-13 16:30Z", "2026-11-13 11:30-05:00")
     client = _mock_client(_make_response(json_body={"departures": [row]}))
 
     assert _get_flights(client)[0].status == "landed"
@@ -447,9 +409,7 @@ def test_get_flight_by_number_rejects_a_non_list_body() -> None:
 
 def test_http_429_raises_rate_limit_error_with_upstream_message() -> None:
     client = _mock_client(
-        _make_response(
-            429, json_body={"message": "You have exceeded the MONTHLY quota"}
-        )
+        _make_response(429, json_body={"message": "You have exceeded the MONTHLY quota"})
     )
 
     with pytest.raises(RateLimitError, match="exceeded the MONTHLY quota"):
@@ -464,22 +424,16 @@ def test_http_429_without_json_body_still_raises_rate_limit_error() -> None:
 
 
 def test_http_429_on_lookup_raises_rate_limit_error() -> None:
-    client = _mock_client(
-        _make_response(429, json_body={"message": "Too many requests"})
-    )
+    client = _mock_client(_make_response(429, json_body={"message": "Too many requests"}))
 
     with pytest.raises(RateLimitError):
         _get_flight_by_number(client)
 
 
 @pytest.mark.parametrize("status_code", [400, 401, 403, 451, 500, 503])
-def test_other_error_status_raises_provider_error_not_rate_limit(
-    status_code: int,
-) -> None:
+def test_other_error_status_raises_provider_error_not_rate_limit(status_code: int) -> None:
     client = _mock_client(
-        _make_response(
-            status_code, json_body={"message": "nope"}, text='{"message": "nope"}'
-        )
+        _make_response(status_code, json_body={"message": "nope"}, text='{"message": "nope"}')
     )
 
     with pytest.raises(ProviderError, match=str(status_code)) as exc_info:
@@ -490,9 +444,7 @@ def test_other_error_status_raises_provider_error_not_rate_limit(
 def test_network_failure_raises_provider_error() -> None:
     client = _mock_client(error=httpx.ConnectTimeout("timed out"))
 
-    with pytest.raises(
-        ProviderError, match="Request to AeroDataBox failed"
-    ) as exc_info:
+    with pytest.raises(ProviderError, match="Request to AeroDataBox failed") as exc_info:
         _get_flights(client)
     assert not isinstance(exc_info.value, RateLimitError)
 
@@ -565,9 +517,7 @@ def test_arrival_board_row_reports_the_offset_at_the_arrival_airport() -> None:
         ("2026-11-13T15:00:00Z", "2026-11-13T10:00:00-05:00", "-05:00"),
     ],
 )
-def test_utc_offset_is_the_gap_between_the_two_halves(
-    utc: str, local: str, expected: str
-) -> None:
+def test_utc_offset_is_the_gap_between_the_two_halves(utc: str, local: str, expected: str) -> None:
     row = _board_row()
     row["movement"]["scheduledTime"] = _time(utc, local)
     del row["movement"]["revisedTime"]
@@ -589,9 +539,7 @@ def test_utc_offset_is_the_gap_between_the_two_halves(
         ("not a time", "2026-11-13 10:00-05:00"),
     ],
 )
-def test_no_zone_is_reported_when_the_two_halves_do_not_add_up(
-    utc: str, local: str
-) -> None:
+def test_no_zone_is_reported_when_the_two_halves_do_not_add_up(utc: str, local: str) -> None:
     row = _board_row()
     row["movement"]["scheduledTime"] = _time(utc, local)
     del row["movement"]["revisedTime"]
@@ -613,12 +561,7 @@ def test_offset_falls_back_to_the_revised_then_the_runway_time() -> None:
 
 
 def test_row_without_times_reports_no_zone() -> None:
-    row = {
-        "number": "DL 123",
-        "status": "Unknown",
-        "codeshareStatus": "Unknown",
-        "isCargo": False,
-    }
+    row = {"number": "DL 123", "status": "Unknown", "codeshareStatus": "Unknown", "isCargo": False}
     client = _mock_client(_make_response(json_body={"departures": [row]}))
 
     assert _get_flights(client)[0].timezone is None

@@ -28,7 +28,9 @@ logger = logging.getLogger(__name__)
 RATE_LIMIT_DETAIL = (
     "The flight-data provider's request limit has been reached. Please try again later."
 )
-UPSTREAM_FAILURE_DETAIL = "The flight-data provider is unavailable right now. Please try again in a few minutes."
+UPSTREAM_FAILURE_DETAIL = (
+    "The flight-data provider is unavailable right now. Please try again in a few minutes."
+)
 
 # A 429 with this code means "this client is sending too much", as opposed to
 # the provider's quota being spent, which is a 429 with no code.
@@ -73,9 +75,7 @@ def register_error_handlers(app: FastAPI, redactor: SecretRedactor) -> None:
             },
         )
 
-    async def handle_client_rate_limited(
-        request: Request, exc: Exception
-    ) -> JSONResponse:
+    async def handle_client_rate_limited(request: Request, exc: Exception) -> JSONResponse:
         assert isinstance(exc, ClientRateLimitedError)
         # Whole seconds, rounded up so a client that waits exactly this long
         # is let through, and never 0.

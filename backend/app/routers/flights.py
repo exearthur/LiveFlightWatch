@@ -29,9 +29,7 @@ router = APIRouter(
 FLIGHT_NUMBER_PATTERN = "^[A-Za-z]{2,3}[0-9]{1,4}[A-Za-z]?$"
 
 
-def build_flight_service(
-    settings: Settings, http_client: httpx.AsyncClient
-) -> FlightService:
+def build_flight_service(settings: Settings, http_client: httpx.AsyncClient) -> FlightService:
     """Builds the service the routes use. Called once, by the app's lifespan,
     with the HTTP client the lifespan owns."""
     provider = build_provider(settings, http_client)
@@ -78,9 +76,7 @@ async def get_flights(
     # real airport can never cost a provider call.
     if airport_for_iata(code) is None:
         raise UnknownAirportCodeError(code)
-    return await service.get_flights(
-        code, flight_type, before_upstream_call=before_upstream_call
-    )
+    return await service.get_flights(code, flight_type, before_upstream_call=before_upstream_call)
 
 
 @router.get("/flights/lookup", response_model=FlightLookupResponse)

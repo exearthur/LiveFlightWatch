@@ -19,15 +19,10 @@ KEY = "0123456789abcdef0123456789abcdef"
 def test_known_secret_is_replaced_wherever_it_appears() -> None:
     redactor = SecretRedactor([KEY])
 
-    redacted = redactor.redact(
-        f"You supplied an invalid API Access Key [{KEY}], twice: {KEY}"
-    )
+    redacted = redactor.redact(f"You supplied an invalid API Access Key [{KEY}], twice: {KEY}")
 
     assert KEY not in redacted
-    assert (
-        redacted
-        == f"You supplied an invalid API Access Key [{REDACTED}], twice: {REDACTED}"
-    )
+    assert redacted == f"You supplied an invalid API Access Key [{REDACTED}], twice: {REDACTED}"
 
 
 def test_every_configured_secret_is_replaced() -> None:
@@ -151,21 +146,14 @@ def test_excerpt_cannot_forge_log_lines() -> None:
 # --- RedactingLogFilter ------------------------------------------------------------
 
 
-def test_log_filter_redacts_message_and_arguments(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_log_filter_redacts_message_and_arguments(caplog: pytest.LogCaptureFixture) -> None:
     logger = logging.getLogger("tests.redaction.filter")
     log_filter = RedactingLogFilter(SecretRedactor([KEY]))
     logger.addFilter(log_filter)
     caplog.set_level(logging.DEBUG)
 
     try:
-        logger.info(
-            'HTTP Request: %s %s "%s"',
-            "GET",
-            f"https://x.example/?access_key={KEY}",
-            KEY,
-        )
+        logger.info('HTTP Request: %s %s "%s"', "GET", f"https://x.example/?access_key={KEY}", KEY)
     finally:
         logger.removeFilter(log_filter)
 
@@ -179,9 +167,7 @@ def test_log_filter_redacts_message_and_arguments(
     assert KEY not in caplog.text
 
 
-def test_log_filter_drops_arguments_it_cannot_format(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_log_filter_drops_arguments_it_cannot_format(caplog: pytest.LogCaptureFixture) -> None:
     logger = logging.getLogger("tests.redaction.unformattable")
     log_filter = RedactingLogFilter(SecretRedactor([KEY]))
     logger.addFilter(log_filter)
@@ -201,9 +187,7 @@ def test_log_filter_drops_arguments_it_cannot_format(
 # --- redacted_http_logs() ------------------------------------------------------------
 
 
-def test_httpx_request_line_is_logged_without_the_key(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_httpx_request_line_is_logged_without_the_key(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
 
     async def send() -> None:
@@ -253,9 +237,7 @@ def test_every_http_library_logger_is_redacted(
     logger = logging.getLogger(logger_name)
 
     with redacted_http_logs(SecretRedactor([KEY])):
-        logger.debug(
-            "send_request_headers.started target=b'/v1/flights?access_key=%s'", KEY
-        )
+        logger.debug("send_request_headers.started target=b'/v1/flights?access_key=%s'", KEY)
 
     [record] = [r for r in caplog.records if r.name == logger_name]
     assert KEY not in record.getMessage()
@@ -268,8 +250,7 @@ def test_log_filters_are_removed_when_the_context_exits() -> None:
 
     with redacted_http_logs(SecretRedactor([KEY])):
         assert all(
-            any(isinstance(f, RedactingLogFilter) for f in logger.filters)
-            for logger in loggers
+            any(isinstance(f, RedactingLogFilter) for f in logger.filters) for logger in loggers
         )
 
     assert [list(logger.filters) for logger in loggers] == before
@@ -277,14 +258,9 @@ def test_log_filters_are_removed_when_the_context_exits() -> None:
 
 def test_redacting_http_logs_leaves_levels_and_handlers_alone() -> None:
     loggers = [logging.getLogger(name) for name in ("", *HTTP_LIBRARY_LOGGERS)]
-    before = [
-        (logger.level, list(logger.handlers), logger.propagate) for logger in loggers
-    ]
+    before = [(logger.level, list(logger.handlers), logger.propagate) for logger in loggers]
 
     with redacted_http_logs(SecretRedactor([KEY])):
-        during = [
-            (logger.level, list(logger.handlers), logger.propagate)
-            for logger in loggers
-        ]
+        during = [(logger.level, list(logger.handlers), logger.propagate) for logger in loggers]
 
     assert during == before

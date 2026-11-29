@@ -48,19 +48,7 @@ def test_load_zone_returns_the_named_zone() -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [
-        None,
-        "",
-        "   ",
-        5,
-        ["America/New_York"],
-        "Mars/Olympus_Mons",
-        "America",
-        "../etc/passwd",
-        "/etc/localtime",
-    ],
+    [None, "", "   ", 5, ["America/New_York"], "Mars/Olympus_Mons", "America", "../etc/passwd", "/etc/localtime"],
 )
-def test_load_zone_returns_none_for_anything_that_is_not_a_known_zone(
-    name: object,
-) -> None:
+def test_load_zone_returns_none_for_anything_that_is_not_a_known_zone(name: object) -> None:
     assert load_zone(name) is None
