@@ -23,6 +23,20 @@ class Settings(BaseSettings):
     cache_max_entries: int = Field(default=DEFAULT_MAX_ENTRIES, ge=1)
     cors_origins: str = "http://localhost:5173"
 
+    # Per-client rate limits on the /api routes. Every request counts towards
+    # the first; only requests that make the app call the provider (a cache
+    # miss that starts a fetch) count towards the second, much lower one.
+    rate_limit_requests: int = Field(default=60, ge=1)
+    rate_limit_window_seconds: int = Field(default=60, ge=1)
+    rate_limit_upstream_calls: int = Field(default=30, ge=1)
+    rate_limit_upstream_window_seconds: int = Field(default=3600, ge=1)
+    # Most clients either limiter keeps counts for at once.
+    rate_limit_max_clients: int = Field(default=10_000, ge=1)
+    # How many reverse proxies in front of the app append to X-Forwarded-For.
+    # 0 ignores the header and uses the connection's own address, which is the
+    # only safe value when clients can reach the app directly.
+    trusted_proxy_hops: int = Field(default=0, ge=0)
+
     @model_validator(mode="after")
     def _require_api_key_for_selected_provider(self) -> Self:
         api_key = (
