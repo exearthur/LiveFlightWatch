@@ -6,13 +6,16 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
-from app.core.airports import load_airport_codes
 from app.core.http_client import create_http_client, redacted_http_logs
 from app.core.rate_limit import ClientRateLimits, FixedWindowRateLimiter
 from app.core.redaction import SecretRedactor
 from app.errors import register_error_handlers
 from app.routers.flights import build_flight_service
 from app.routers.flights import router as flights_router
+from app.routers.position import build_position_service
+from app.routers.position import router as position_router
+from app.routers.weather import build_weather_service
+from app.routers.weather import router as weather_router
 
 
 def create_app(
@@ -29,7 +32,9 @@ def create_app(
     `rate_limit_clock` is the monotonic clock, in seconds, the per-client
     rate limiters measure their windows with. Tests pass one they control.
     """
-    redactor = SecretRedactor([settings.aviationstack_api_key, settings.aerodatabox_api_key])
+    redactor = SecretRedactor(
+        [settings.aviationstack_api_key, settings.aerodatabox_api_key]
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -39,18 +44,23 @@ def create_app(
             async with http_client_factory() as http_client:
                 app.state.http_client = http_client
                 app.state.flight_service = build_flight_service(settings, http_client)
+                app.state.weather_service = build_weather_service(settings, http_client)
+                app.state.position_service = build_position_service(
+                    settings, http_client
+                )
                 try:
                     yield
                 finally:
                     # Nothing may keep using the client once it is closed.
+                    del app.state.position_service
+                    del app.state.weather_service
                     del app.state.flight_service
                     del app.state.http_client
 
     app = FastAPI(title="LiveFlightWatch API", lifespan=lifespan)
 
-    # Neither of these holds anything that needs closing, so they are built
-    # here, once, instead of in the lifespan.
-    app.state.airport_codes = load_airport_codes()
+    # The limiters hold nothing that needs closing, so they are built here,
+    # once, instead of in the lifespan.
     app.state.rate_limits = ClientRateLimits(
         requests=FixedWindowRateLimiter(
             limit=settings.rate_limit_requests,
@@ -78,6 +88,8 @@ def create_app(
 
     register_error_handlers(app, redactor)
     app.include_router(flights_router)
+    app.include_router(weather_router)
+    app.include_router(position_router)
     return app
 
 

@@ -32,7 +32,10 @@ def _run_get_flights(response):
 
 def test_http_429_raises_rate_limit_error():
     response = _make_response(
-        429, json_body={"error": {"code": "rate_limit_reached", "message": "Too many requests"}}
+        429,
+        json_body={
+            "error": {"code": "rate_limit_reached", "message": "Too many requests"}
+        },
     )
 
     with pytest.raises(RateLimitError, match="Too many requests"):
@@ -43,7 +46,13 @@ def test_usage_limit_reached_code_raises_rate_limit_error_even_with_200_status()
     # AviationStack sometimes reports quota errors with a 200 status and an
     # error object in the body rather than a non-200 status code.
     response = _make_response(
-        200, json_body={"error": {"code": "usage_limit_reached", "message": "Monthly quota exceeded"}}
+        200,
+        json_body={
+            "error": {
+                "code": "usage_limit_reached",
+                "message": "Monthly quota exceeded",
+            }
+        },
     )
 
     with pytest.raises(RateLimitError, match="Monthly quota exceeded"):

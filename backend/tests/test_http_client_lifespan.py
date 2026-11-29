@@ -51,7 +51,8 @@ class _Upstream:
 
     def client_factory(self) -> httpx.AsyncClient:
         client = httpx.AsyncClient(
-            transport=httpx.MockTransport(self._handle), timeout=UPSTREAM_TIMEOUT_SECONDS
+            transport=httpx.MockTransport(self._handle),
+            timeout=UPSTREAM_TIMEOUT_SECONDS,
         )
         self.clients.append(client)
         return client
@@ -59,11 +60,15 @@ class _Upstream:
 
 def _app(provider: str) -> tuple[FastAPI, _Upstream]:
     upstream = _Upstream()
-    return create_app(_settings(provider), http_client_factory=upstream.client_factory), upstream
+    return create_app(
+        _settings(provider), http_client_factory=upstream.client_factory
+    ), upstream
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
-def test_one_client_is_created_at_startup_and_reused_across_requests(provider: str) -> None:
+def test_one_client_is_created_at_startup_and_reused_across_requests(
+    provider: str,
+) -> None:
     app, upstream = _app(provider)
 
     with TestClient(app) as client:
@@ -106,7 +111,9 @@ def test_each_startup_gets_its_own_client_and_closes_it() -> None:
 
     for _ in range(2):
         with TestClient(app) as client:
-            assert client.get("/api/flights", params={"airport": "JFK"}).status_code == 200
+            assert (
+                client.get("/api/flights", params={"airport": "JFK"}).status_code == 200
+            )
 
     assert len(upstream.clients) == 2
     assert upstream.clients[0] is not upstream.clients[1]

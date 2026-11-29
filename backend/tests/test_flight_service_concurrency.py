@@ -120,8 +120,12 @@ def _start(
 both_paths = pytest.mark.parametrize(
     "request_flights",
     [
-        pytest.param(lambda service: service.get_flights("JFK", "departures"), id="airport"),
-        pytest.param(lambda service: service.get_flight_by_number("DL2042"), id="lookup"),
+        pytest.param(
+            lambda service: service.get_flights("JFK", "departures"), id="airport"
+        ),
+        pytest.param(
+            lambda service: service.get_flight_by_number("DL2042"), id="lookup"
+        ),
     ],
 )
 
@@ -322,7 +326,9 @@ def test_provider_failure_is_not_cached(
         after_recovery = await request_flights(service)
         return provider, entries_after_failure, after_failure, after_recovery
 
-    provider, entries_after_failure, after_failure, after_recovery = asyncio.run(scenario())
+    provider, entries_after_failure, after_failure, after_recovery = asyncio.run(
+        scenario()
+    )
 
     assert entries_after_failure == 0
     # The request after the failure went back to the provider...
@@ -334,7 +340,9 @@ def test_provider_failure_is_not_cached(
 
 
 @both_paths
-def test_repeated_failures_each_call_the_provider_again(request_flights: Request) -> None:
+def test_repeated_failures_each_call_the_provider_again(
+    request_flights: Request,
+) -> None:
     async def scenario() -> tuple[GatedProvider, list[Response | BaseException]]:
         provider = GatedProvider(error=ProviderError)
         service = _make_service(provider)
@@ -342,7 +350,9 @@ def test_repeated_failures_each_call_the_provider_again(request_flights: Request
 
         results: list[Response | BaseException] = []
         for _ in range(3):
-            results += await asyncio.gather(request_flights(service), return_exceptions=True)
+            results += await asyncio.gather(
+                request_flights(service), return_exceptions=True
+            )
         return provider, results
 
     provider, results = asyncio.run(scenario())
@@ -417,7 +427,9 @@ def test_shared_failure_traceback_does_not_grow_with_the_number_of_waiters() -> 
 def test_cancelling_the_first_caller_leaves_the_fetch_and_the_waiters_alone(
     request_flights: Request,
 ) -> None:
-    async def scenario() -> tuple[GatedProvider, asyncio.Task[Response], list[Response]]:
+    async def scenario() -> tuple[
+        GatedProvider, asyncio.Task[Response], list[Response]
+    ]:
         provider = GatedProvider()
         service = _make_service(provider)
 
@@ -451,7 +463,9 @@ def test_cancelling_the_first_caller_leaves_the_fetch_and_the_waiters_alone(
 def test_cancelling_a_waiter_leaves_the_fetch_and_the_other_callers_alone(
     request_flights: Request,
 ) -> None:
-    async def scenario() -> tuple[GatedProvider, asyncio.Task[Response], list[Response]]:
+    async def scenario() -> tuple[
+        GatedProvider, asyncio.Task[Response], list[Response]
+    ]:
         provider = GatedProvider()
         service = _make_service(provider)
 
@@ -548,7 +562,9 @@ def test_failure_after_every_caller_is_cancelled_is_dropped_quietly(
 def test_cancelled_fetch_is_forgotten_and_does_not_leave_waiters_hanging(
     request_flights: Request,
 ) -> None:
-    async def scenario() -> tuple[GatedProvider, list[Response | BaseException], Response]:
+    async def scenario() -> tuple[
+        GatedProvider, list[Response | BaseException], Response
+    ]:
         provider = GatedProvider()
         service = _make_service(provider)
 

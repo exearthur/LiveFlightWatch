@@ -45,7 +45,9 @@ def test_flight_provider_defaults_to_aviationstack() -> None:
     assert settings.flight_provider == "aviationstack"
 
 
-def test_flight_provider_is_read_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_flight_provider_is_read_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("FLIGHT_PROVIDER", "aerodatabox")
     monkeypatch.setenv("AERODATABOX_API_KEY", "adb-key")
 
@@ -111,7 +113,8 @@ def test_build_provider_returns_aerodatabox_when_selected() -> None:
 
 def test_build_provider_ignores_the_unselected_providers_key() -> None:
     provider = build_provider(
-        _settings(aviationstack_api_key="as-key", aerodatabox_api_key="adb-key"), _CLIENT
+        _settings(aviationstack_api_key="as-key", aerodatabox_api_key="adb-key"),
+        _CLIENT,
     )
 
     assert isinstance(provider, AviationStackProvider)

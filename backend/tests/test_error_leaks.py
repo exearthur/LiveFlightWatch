@@ -79,7 +79,9 @@ Behaviour = Callable[[httpx.Request], httpx.Response]
 
 
 def _connect_error(request: httpx.Request) -> httpx.Response:
-    raise httpx.ConnectError(f"All connection attempts failed: {_echo(request)}", request=request)
+    raise httpx.ConnectError(
+        f"All connection attempts failed: {_echo(request)}", request=request
+    )
 
 
 def _read_timeout(request: httpx.Request) -> httpx.Response:
@@ -90,7 +92,9 @@ def _server_error(request: httpx.Request) -> httpx.Response:
     return httpx.Response(500, text=f"<html>{_echo(request)}</html>")
 
 
-def _server_error_with_key_at_the_truncation_point(request: httpx.Request) -> httpx.Response:
+def _server_error_with_key_at_the_truncation_point(
+    request: httpx.Request,
+) -> httpx.Response:
     # The log excerpt is cut at 200 characters; the key straddles that point.
     key = request.url.params.get("access_key") or request.headers["x-rapidapi-key"]
     return httpx.Response(500, text="x" * 195 + key + " and more")
@@ -115,7 +119,10 @@ def _rate_limited(request: httpx.Request) -> httpx.Response:
     echo = _echo(request)
     return httpx.Response(
         429,
-        json={"message": echo, "error": {"code": "rate_limit_reached", "message": echo}},
+        json={
+            "message": echo,
+            "error": {"code": "rate_limit_reached", "message": echo},
+        },
     )
 
 
@@ -127,7 +134,10 @@ def _quota_error_in_a_200(request: httpx.Request) -> httpx.Response:
     echo = _echo(request)
     return httpx.Response(
         200,
-        json={"message": echo, "error": {"code": "usage_limit_reached", "message": echo}},
+        json={
+            "message": echo,
+            "error": {"code": "usage_limit_reached", "message": echo},
+        },
     )
 
 
@@ -135,7 +145,10 @@ def _error_object_in_a_200(request: httpx.Request) -> httpx.Response:
     echo = _echo(request)
     return httpx.Response(
         200,
-        json={"message": echo, "error": {"code": "invalid_access_key", "message": echo}},
+        json={
+            "message": echo,
+            "error": {"code": "invalid_access_key", "message": echo},
+        },
     )
 
 
@@ -153,7 +166,9 @@ def _json_of_the_wrong_shape(request: httpx.Request) -> httpx.Response:
 
 
 def _redirect_echoing_the_url(request: httpx.Request) -> httpx.Response:
-    return httpx.Response(302, headers={"location": str(request.url)}, text=_echo(request))
+    return httpx.Response(
+        302, headers={"location": str(request.url)}, text=_echo(request)
+    )
 
 
 @dataclass(frozen=True)
@@ -184,7 +199,12 @@ FAILURE_MODES = [
         "connect-error",
         _connect_error,
         502,
-        logged=("ConnectError", "All connection attempts failed", UPSTREAM_MARKER, REDACTED),
+        logged=(
+            "ConnectError",
+            "All connection attempts failed",
+            UPSTREAM_MARKER,
+            REDACTED,
+        ),
     ),
     FailureMode(
         "read-timeout",
@@ -229,14 +249,24 @@ FAILURE_MODES = [
         _quota_error_in_a_200,
         429,
         status_overrides={_ADB_BOARD: 200, _ADB_LOOKUP: 502},
-        logged_for_aviationstack=("status 200", "usage_limit_reached", UPSTREAM_MARKER, REDACTED),
+        logged_for_aviationstack=(
+            "status 200",
+            "usage_limit_reached",
+            UPSTREAM_MARKER,
+            REDACTED,
+        ),
     ),
     FailureMode(
         "error-object-in-a-200",
         _error_object_in_a_200,
         502,
         status_overrides={_ADB_BOARD: 200},
-        logged_for_aviationstack=("status 200", "invalid_access_key", UPSTREAM_MARKER, REDACTED),
+        logged_for_aviationstack=(
+            "status 200",
+            "invalid_access_key",
+            UPSTREAM_MARKER,
+            REDACTED,
+        ),
     ),
     FailureMode(
         "malformed-json",
@@ -420,10 +450,14 @@ def test_key_that_needs_url_encoding_does_not_leak_in_its_encoded_form(
     _assert_absent_from_logs(forms, caplog)
 
 
-def test_successful_response_carries_no_key_either(caplog: pytest.LogCaptureFixture) -> None:
+def test_successful_response_carries_no_key_either(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     caplog.set_level(logging.DEBUG)
     upstream = _Upstream(lambda request: httpx.Response(200, json={"data": []}))
-    app = create_app(_settings("aviationstack"), http_client_factory=upstream.client_factory)
+    app = create_app(
+        _settings("aviationstack"), http_client_factory=upstream.client_factory
+    )
 
     with TestClient(app) as client:
         response = client.get("/api/flights", params=ENDPOINTS["/api/flights"])
@@ -440,10 +474,14 @@ class _CarelessService:
     def __init__(self, error: Exception) -> None:
         self._error = error
 
-    async def get_flights(self, airport: str, flight_type: str) -> None:
+    async def get_flights(
+        self, airport: str, flight_type: str, before_upstream_call: object = None
+    ) -> None:
         raise self._error
 
-    async def get_flight_by_number(self, flight_number: str) -> None:
+    async def get_flight_by_number(
+        self, flight_number: str, before_upstream_call: object = None
+    ) -> None:
         raise self._error
 
 
@@ -460,7 +498,9 @@ def test_error_handler_redacts_every_configured_key_itself(
         f"and X-RapidAPI-Key: {KEYS['aerodatabox']}"
     )
     upstream = _Upstream(_server_error)
-    app = create_app(_settings("aviationstack"), http_client_factory=upstream.client_factory)
+    app = create_app(
+        _settings("aviationstack"), http_client_factory=upstream.client_factory
+    )
     app.dependency_overrides[get_flight_service] = lambda: _CarelessService(error)
 
     with TestClient(app) as client:
@@ -486,7 +526,9 @@ def _provider(name: str, client: httpx.AsyncClient) -> FlightProvider:
         return AviationStackProvider(
             api_key=KEYS[name], base_url=BASE_URLS[name], client=client
         )
-    return AeroDataBoxProvider(api_key=KEYS[name], base_url=BASE_URLS[name], client=client)
+    return AeroDataBoxProvider(
+        api_key=KEYS[name], base_url=BASE_URLS[name], client=client
+    )
 
 
 @pytest.mark.parametrize("behaviour", [_connect_error, _read_timeout])
@@ -499,7 +541,9 @@ def test_network_failure_traceback_does_not_carry_the_key(
     traceback would print it."""
 
     async def run() -> None:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(behaviour)) as client:
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(behaviour)
+        ) as client:
             await _provider(provider_name, client).get_flights("JFK", "departures")
 
     with pytest.raises(ProviderError) as exc_info:

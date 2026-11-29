@@ -15,7 +15,7 @@ import math
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.core.airports import UnknownAirportError
+from app.core.airport_codes import UnknownAirportCodeError
 from app.core.rate_limit import ClientRateLimitedError
 from app.core.redaction import SecretRedactor
 from app.providers.base import ProviderError, RateLimitError
@@ -28,9 +28,7 @@ logger = logging.getLogger(__name__)
 RATE_LIMIT_DETAIL = (
     "The flight-data provider's request limit has been reached. Please try again later."
 )
-UPSTREAM_FAILURE_DETAIL = (
-    "The flight-data provider is unavailable right now. Please try again in a few minutes."
-)
+UPSTREAM_FAILURE_DETAIL = "The flight-data provider is unavailable right now. Please try again in a few minutes."
 
 # A 429 with this code means "this client is sending too much", as opposed to
 # the provider's quota being spent, which is a 429 with no code.
@@ -43,7 +41,7 @@ UNKNOWN_AIRPORT_CODE = "unknown_airport"
 
 def register_error_handlers(app: FastAPI, redactor: SecretRedactor) -> None:
     """Maps `ProviderError` (and its `RateLimitError` subclass) raised by any
-    route to a 502 (or 429) with a generic body, `UnknownAirportError` to a
+    route to a 502 (or 429) with a generic body, `UnknownAirportCodeError` to a
     404 and `ClientRateLimitedError` to a 429 with a Retry-After header."""
 
     async def handle_provider_error(request: Request, exc: Exception) -> JSONResponse:
@@ -66,7 +64,7 @@ def register_error_handlers(app: FastAPI, redactor: SecretRedactor) -> None:
         return JSONResponse(status_code=status_code, content={"detail": detail})
 
     async def handle_unknown_airport(request: Request, exc: Exception) -> JSONResponse:
-        assert isinstance(exc, UnknownAirportError)
+        assert isinstance(exc, UnknownAirportCodeError)
         return JSONResponse(
             status_code=404,
             content={
@@ -75,17 +73,22 @@ def register_error_handlers(app: FastAPI, redactor: SecretRedactor) -> None:
             },
         )
 
-    async def handle_client_rate_limited(request: Request, exc: Exception) -> JSONResponse:
+    async def handle_client_rate_limited(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
         assert isinstance(exc, ClientRateLimitedError)
         # Whole seconds, rounded up so a client that waits exactly this long
         # is let through, and never 0.
         retry_after = max(1, math.ceil(exc.retry_after_seconds))
         return JSONResponse(
             status_code=429,
-            content={"detail": CLIENT_RATE_LIMITED_DETAIL, "code": CLIENT_RATE_LIMITED_CODE},
+            content={
+                "detail": CLIENT_RATE_LIMITED_DETAIL,
+                "code": CLIENT_RATE_LIMITED_CODE,
+            },
             headers={"Retry-After": str(retry_after)},
         )
 
     app.add_exception_handler(ProviderError, handle_provider_error)
-    app.add_exception_handler(UnknownAirportError, handle_unknown_airport)
+    app.add_exception_handler(UnknownAirportCodeError, handle_unknown_airport)
     app.add_exception_handler(ClientRateLimitedError, handle_client_rate_limited)

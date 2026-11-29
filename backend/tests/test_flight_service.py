@@ -198,8 +198,12 @@ Request = Callable[[FlightService], Awaitable[FlightsResponse | FlightLookupResp
 both_paths = pytest.mark.parametrize(
     "request_flights",
     [
-        pytest.param(lambda service: service.get_flights("JFK", "departures"), id="airport"),
-        pytest.param(lambda service: service.get_flight_by_number("DL2042"), id="lookup"),
+        pytest.param(
+            lambda service: service.get_flights("JFK", "departures"), id="airport"
+        ),
+        pytest.param(
+            lambda service: service.get_flight_by_number("DL2042"), id="lookup"
+        ),
     ],
 )
 
@@ -249,7 +253,9 @@ def test_repeated_cache_hits_keep_reporting_the_original_fetch_time(
 
 
 @both_paths
-def test_refetch_after_expiry_reports_the_new_fetch_time(request_flights: Request) -> None:
+def test_refetch_after_expiry_reports_the_new_fetch_time(
+    request_flights: Request,
+) -> None:
     fake_time = FakeTime()
     service = _make_timed_service(fake_time)
     asyncio.run(request_flights(service))
@@ -292,7 +298,9 @@ def test_fetch_time_is_taken_when_the_provider_responds() -> None:
     class SlowProvider(FakeProvider):
         """Takes two (fake) seconds to answer an airport search."""
 
-        async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
+        async def get_flights(
+            self, airport: str, flight_type: FlightType
+        ) -> list[Flight]:
             fake_time.advance(2)
             return await super().get_flights(airport, flight_type)
 
