@@ -30,21 +30,25 @@ function savedFlightHref(flight: SavedFlight): string {
   return `/?${new URLSearchParams({ mode: "flight", flight: flight.flightNumber }).toString()}`;
 }
 
+// A row holds two controls side by side: the link that opens the saved item
+// and the remove button. HTML doesn't allow a button inside a link, so the
+// link's ::after is stretched over the whole row to keep all of it clickable,
+// and the button sits above that layer.
 const rowClass =
-  "group flex items-center gap-4 rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:border-foreground/25";
+  "group relative flex items-center gap-4 rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:border-foreground/25";
+
+// The focus outline goes on the stretched layer, so it still rings the whole
+// row rather than just the text.
+const rowLinkClass =
+  "flex min-w-0 flex-1 items-center gap-4 after:absolute after:-inset-px after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring";
 
 function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <button
       type="button"
-      onClick={(e) => {
-        // The button sits inside the row's link.
-        e.preventDefault();
-        e.stopPropagation();
-        onRemove();
-      }}
+      onClick={onRemove}
       aria-label={label}
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground"
+      className="relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground"
     >
       <IconX className="size-4" stroke={1.75} aria-hidden="true" />
     </button>
@@ -104,17 +108,17 @@ export default function Favorites() {
               </h2>
               <ul className="flex flex-col gap-2">
                 {favorites.map((favorite) => (
-                  <li key={getFavoriteId(favorite)}>
-                    <Link to={favoriteHref(favorite)} className={rowClass}>
+                  <li key={getFavoriteId(favorite)} className={rowClass}>
+                    <Link to={favoriteHref(favorite)} className={rowLinkClass}>
                       <span className="rounded-[4px] bg-board px-2 py-1 font-mono text-sm font-semibold tracking-wider text-board-amber">
                         {favorite.airport}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{favoriteLabel(favorite)}</span>
-                      <RemoveButton
-                        label={`Remove ${favoriteLabel(favorite)} from favorites`}
-                        onRemove={() => removeFavorite(favorite)}
-                      />
                     </Link>
+                    <RemoveButton
+                      label={`Remove ${favoriteLabel(favorite)} from favorites`}
+                      onRemove={() => removeFavorite(favorite)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -128,8 +132,8 @@ export default function Favorites() {
               </h2>
               <ul className="flex flex-col gap-2">
                 {savedFlights.map((flight) => (
-                  <li key={flight.flightNumber}>
-                    <Link to={savedFlightHref(flight)} className={rowClass}>
+                  <li key={flight.flightNumber} className={rowClass}>
+                    <Link to={savedFlightHref(flight)} className={rowLinkClass}>
                       <SavedFlightLogo flightNumber={flight.flightNumber} />
                       <span className="w-20 shrink-0 font-mono text-sm font-semibold">
                         {flight.flightNumber}
@@ -138,11 +142,11 @@ export default function Favorites() {
                         {[flight.origin, flight.destination].filter(Boolean).join(" to ")}
                         {flight.airline && <span className="hidden sm:inline">, {flight.airline}</span>}
                       </span>
-                      <RemoveButton
-                        label={`Remove ${flight.flightNumber} from favorites`}
-                        onRemove={() => removeFlight(flight.flightNumber)}
-                      />
                     </Link>
+                    <RemoveButton
+                      label={`Remove ${flight.flightNumber} from favorites`}
+                      onRemove={() => removeFlight(flight.flightNumber)}
+                    />
                   </li>
                 ))}
               </ul>
