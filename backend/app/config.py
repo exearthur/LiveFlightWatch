@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.cache import DEFAULT_MAX_ENTRIES
@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     provider_cooldown_seconds: int = Field(default=900, ge=1)
     cache_max_entries: int = Field(default=DEFAULT_MAX_ENTRIES, ge=1)
     cors_origins: str = "http://localhost:5173"
+    # Level of the app's own JSON logs (request and upstream-call lines are INFO).
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Airport weather (METAR) from aviationweather.gov: free, with no key.
     # Airports report about hourly, so ten minutes of caching loses little.
     aviationweather_base_url: str = "https://aviationweather.gov/api/data"
@@ -48,6 +50,11 @@ class Settings(BaseSettings):
     # 0 ignores the header and uses the connection's own address, which is the
     # only safe value when clients can reach the app directly.
     trusted_proxy_hops: int = Field(default=0, ge=0)
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _upper_case_log_level(cls, value: object) -> object:
+        return value.upper() if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def _require_api_key_for_selected_provider(self) -> Self:

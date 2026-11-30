@@ -4,6 +4,9 @@ services:
     runtime: docker
     dockerContext: backend
     dockerfilePath: backend/Dockerfile
+    # Answered without any upstream call and outside the rate-limited /api
+    # routes, so a provider outage never gets the app restarted.
+    healthCheckPath: /healthz
     plan: free
     envVars:
       # "aviationstack" or "aerodatabox". Change it here rather than in the
