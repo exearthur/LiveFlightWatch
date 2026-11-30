@@ -86,14 +86,37 @@ def _make_flight() -> Flight:
     )
 
 
+COOLDOWN_SECONDS = 900
+
+
+class _Monotonic:
+    """The service's cooldown clock; moves only when told to."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def past_cooldown(self) -> None:
+        self.now += COOLDOWN_SECONDS
+
+
 def _make_service(
     provider: FlightProvider,
     cache: TTLCache[FlightSnapshot] | None = None,
     clock: Callable[[], datetime] | None = None,
+    monotonic: Callable[[], float] | None = None,
 ) -> FlightService:
     if cache is None:
         cache = TTLCache(ttl_seconds=CACHE_TTL_SECONDS)
-    return FlightService(provider=provider, cache=cache, clock=clock)
+    return FlightService(
+        provider=provider,
+        cache=cache,
+        clock=clock,
+        cooldown_seconds=COOLDOWN_SECONDS,
+        monotonic=monotonic,
+    )
 
 
 def _ticking_clock() -> Callable[[], datetime]:
@@ -307,7 +330,8 @@ def test_provider_failure_is_not_cached(
     async def scenario() -> tuple[GatedProvider, int, Response, Response]:
         provider = GatedProvider(error=error)
         cache: TTLCache[FlightSnapshot] = TTLCache(ttl_seconds=CACHE_TTL_SECONDS)
-        service = _make_service(provider, cache=cache)
+        monotonic = _Monotonic()
+        service = _make_service(provider, cache=cache, monotonic=monotonic)
 
         requests = asyncio.gather(
             *(request_flights(service) for _ in range(CALLERS)), return_exceptions=True
@@ -317,8 +341,10 @@ def test_provider_failure_is_not_cached(
         await requests
         entries_after_failure = len(cache)
 
-        # The provider has recovered by the time the next request arrives.
+        # The provider has recovered by the time the next request arrives,
+        # which is after any rate-limit cooldown (LFW-3) has run out.
         provider.error = None
+        monotonic.past_cooldown()
         after_failure = await request_flights(service)
         after_recovery = await request_flights(service)
         return provider, entries_after_failure, after_failure, after_recovery
@@ -519,7 +545,8 @@ def test_failure_after_every_caller_is_cancelled_is_dropped_quietly(
     async def scenario() -> tuple[GatedProvider, int, Response]:
         provider = GatedProvider(error=error)
         cache: TTLCache[FlightSnapshot] = TTLCache(ttl_seconds=CACHE_TTL_SECONDS)
-        service = _make_service(provider, cache=cache)
+        monotonic = _Monotonic()
+        service = _make_service(provider, cache=cache, monotonic=monotonic)
 
         callers = _start(request_flights, service, CALLERS)
         await provider.entered.wait()
@@ -536,6 +563,7 @@ def test_failure_after_every_caller_is_cancelled_is_dropped_quietly(
         entries_after_failure = len(cache)
 
         provider.error = None
+        monotonic.past_cooldown()
         return provider, entries_after_failure, await request_flights(service)
 
     provider, entries_after_failure, response = asyncio.run(scenario())

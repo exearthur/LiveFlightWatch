@@ -52,6 +52,11 @@ export interface FlightsResponse {
   truncated?: boolean;
   /** The provider's count of matching listings (codeshares included), when given. */
   total_available?: number | null;
+  /**
+   * True when this is expired data, served because the provider is refusing
+   * calls after a rate limit. `fetched_at` is still when it was fetched.
+   */
+  stale?: boolean;
 }
 
 export interface FlightLookupResponse {
@@ -59,6 +64,8 @@ export interface FlightLookupResponse {
   fetched_at: string;
   cached: boolean;
   flights: Flight[];
+  /** As on FlightsResponse. */
+  stale?: boolean;
 }
 
 /** Flight rules from ceiling and visibility: visual, marginal visual, instrument, low instrument. */

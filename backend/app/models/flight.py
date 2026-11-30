@@ -89,6 +89,9 @@ class FlightsResponse(BaseModel):
     # only the first page; `total_available` is its count when it gives one.
     truncated: bool = False
     total_available: int | None = None
+    # True when this is expired data, served because the provider is refusing
+    # calls (its rate limit was hit). `fetched_at` is still the real fetch time.
+    stale: bool = False
 
 
 class FlightLookupResponse(BaseModel):
@@ -101,3 +104,5 @@ class FlightLookupResponse(BaseModel):
     fetched_at: datetime
     cached: bool
     flights: list[Flight]
+    # As on FlightsResponse.
+    stale: bool = False

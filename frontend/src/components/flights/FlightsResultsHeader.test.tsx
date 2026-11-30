@@ -164,3 +164,39 @@ describe("FlightsResultsHeader — partial list", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
+
+describe("FlightsResultsHeader — stale data", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  function renderStale(stale?: boolean) {
+    render(
+      <FlightsResultsHeader
+        count={3}
+        countLabel="flights"
+        fetchedAt={new Date().toISOString()}
+        cached
+        stale={stale}
+        isFetching={false}
+        onRefresh={() => {}}
+      />,
+    );
+  }
+
+  it("says the data is the last known when it is stale", () => {
+    renderStale(true);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Showing last known data");
+    // "(cached)" would undersell it: the data has also expired.
+    expect(screen.queryByText(/\(cached\)/)).not.toBeInTheDocument();
+  });
+
+  it("shows no notice for fresh data", () => {
+    renderStale(false);
+
+    expect(screen.queryByText("Showing last known data")).not.toBeInTheDocument();
+    expect(screen.getByText(/\(cached\)$/)).toBeInTheDocument();
+  });
+});
+

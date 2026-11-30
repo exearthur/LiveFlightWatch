@@ -37,7 +37,11 @@ def build_flight_service(settings: Settings, http_client: httpx.AsyncClient) -> 
         ttl_seconds=settings.cache_ttl_seconds,
         max_entries=settings.cache_max_entries,
     )
-    return FlightService(provider=provider, cache=cache)
+    return FlightService(
+        provider=provider,
+        cache=cache,
+        cooldown_seconds=settings.provider_cooldown_seconds,
+    )
 
 
 def get_flight_service(request: Request) -> FlightService:

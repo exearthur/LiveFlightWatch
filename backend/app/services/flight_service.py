@@ -1,4 +1,6 @@
 import asyncio
+import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from functools import partial
@@ -11,7 +13,11 @@ from app.models.flight import (
     FlightsResponse,
     FlightType,
 )
-from app.providers.base import FlightProvider
+from app.providers.base import FlightProvider, RateLimitError
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_COOLDOWN_SECONDS = 900
 
 
 class FlightService:
@@ -28,6 +34,15 @@ class FlightService:
     ``clock`` supplies the wall-clock time stamped on each fetch. It defaults
     to the current UTC time and exists so tests can control it. It is
     separate from the cache's own monotonic clock, which only decides expiry.
+
+    When the provider reports its rate limit or quota (``RateLimitError``),
+    the service stops calling it for ``cooldown_seconds``, measured on
+    ``monotonic`` (``time.monotonic`` by default; tests pass their own).
+    While it is refusing, or right after the refusal, a request whose entry
+    has expired gets that expired snapshot back marked ``stale``; one with
+    nothing cached gets a ``RateLimitError`` carrying the seconds left, which
+    the API sends as a 429 with Retry-After. Before LFW-3 each new visitor
+    triggered another failed provider call.
     """
 
     def __init__(
@@ -35,10 +50,16 @@ class FlightService:
         provider: FlightProvider,
         cache: TTLCache[FlightSnapshot],
         clock: Callable[[], datetime] | None = None,
+        cooldown_seconds: float = DEFAULT_COOLDOWN_SECONDS,
+        monotonic: Callable[[], float] | None = None,
     ) -> None:
         self._provider = provider
         self._cache = cache
         self._clock = clock
+        self._cooldown_seconds = cooldown_seconds
+        self._monotonic = monotonic
+        # When, on the monotonic clock, the provider may be called again.
+        self._cooldown_until: float | None = None
         # The provider call currently running for each cache key, if any.
         self._in_flight: dict[str, asyncio.Task[FlightSnapshot]] = {}
 
@@ -48,7 +69,7 @@ class FlightService:
         flight_type: FlightType,
         before_upstream_call: Callable[[], None] | None = None,
     ) -> FlightsResponse:
-        snapshot, cached = await self._get_snapshot(
+        snapshot, cached, stale = await self._get_snapshot(
             f"{airport}:{flight_type}",
             lambda: self._provider.get_flights(airport, flight_type),
             before_upstream_call,
@@ -61,6 +82,7 @@ class FlightService:
             flights=snapshot.flights,
             truncated=snapshot.truncated,
             total_available=snapshot.total_available,
+            stale=stale,
         )
 
     async def get_flight_by_number(
@@ -68,7 +90,7 @@ class FlightService:
         flight_number: str,
         before_upstream_call: Callable[[], None] | None = None,
     ) -> FlightLookupResponse:
-        snapshot, cached = await self._get_snapshot(
+        snapshot, cached, stale = await self._get_snapshot(
             f"lookup:{flight_number}",
             partial(self._lookup_page, flight_number),
             before_upstream_call,
@@ -78,6 +100,7 @@ class FlightService:
             fetched_at=snapshot.fetched_at,
             cached=cached,
             flights=snapshot.flights,
+            stale=stale,
         )
 
     async def _get_snapshot(
@@ -85,8 +108,10 @@ class FlightService:
         cache_key: str,
         fetch: Callable[[], Awaitable[FlightPage]],
         before_upstream_call: Callable[[], None] | None = None,
-    ) -> tuple[FlightSnapshot, bool]:
-        """Return the snapshot for ``cache_key`` and whether it came from cache.
+    ) -> tuple[FlightSnapshot, bool, bool]:
+        """Return the snapshot for ``cache_key``, whether it came from cache,
+        and whether it is stale (expired, served because the provider is
+        refusing calls; see the class docstring).
 
         On a miss the caller joins the fetch already running for the key, or
         starts one when there is none, so requests that overlap on a cold key
@@ -101,12 +126,17 @@ class FlightService:
         """
         cached_snapshot = self._cache.get(cache_key)
         if cached_snapshot is not None:
-            return cached_snapshot, True
+            return cached_snapshot, True, False
 
         task = self._in_flight.get(cache_key)
         # A finished task can still be listed for an instant, until its done
         # callback runs. Joining it would hand this request an old outcome.
         if task is None or task.done():
+            remaining = self._cooldown_remaining()
+            if remaining is not None:
+                # Checked before the per-client guard: a request the app
+                # will not forward costs the client none of its allowance.
+                return self._stale_or_refuse(cache_key, remaining, "Provider cooling down")
             if before_upstream_call is not None:
                 before_upstream_call()
             task = self._start_fetch(cache_key, fetch)
@@ -114,7 +144,36 @@ class FlightService:
         # the task directly would cancel it for everyone), and unlike shield()
         # it never logs the task's failure on a cancelled caller's behalf.
         await asyncio.wait([task])
-        return task.result(), False
+        try:
+            return task.result(), False, False
+        except RateLimitError as exc:
+            reason = str(exc)
+        # Outside the except block, so the error a waiter gets has nothing
+        # chained onto it. _fetch_snapshot has started the cooldown already.
+        remaining = self._cooldown_remaining() or self._cooldown_seconds
+        return self._stale_or_refuse(cache_key, remaining, reason)
+
+    def _stale_or_refuse(
+        self, cache_key: str, retry_after: float, reason: str
+    ) -> tuple[FlightSnapshot, bool, bool]:
+        """The expired snapshot for ``cache_key``, marked stale, or a
+        ``RateLimitError`` telling the client how long to wait when there is
+        none."""
+        stale = self._cache.get_stale(cache_key)
+        if stale is not None:
+            return stale, True, True
+        raise RateLimitError(reason, retry_after_seconds=retry_after)
+
+    def _cooldown_remaining(self) -> float | None:
+        """Seconds until the provider may be called again, or None if it may
+        be called now."""
+        if self._cooldown_until is None:
+            return None
+        remaining = self._cooldown_until - self._monotonic_now()
+        if remaining <= 0:
+            self._cooldown_until = None
+            return None
+        return remaining
 
     def _start_fetch(
         self,
@@ -141,7 +200,15 @@ class FlightService:
         A failure propagates to the callers waiting on the task and nothing
         is cached.
         """
-        page = await fetch()
+        try:
+            page = await fetch()
+        except RateLimitError:
+            self._cooldown_until = self._monotonic_now() + self._cooldown_seconds
+            logger.warning(
+                "Flight provider rate limit hit; no calls to it for %ss, serving stale data",
+                self._cooldown_seconds,
+            )
+            raise
         snapshot = FlightSnapshot(
             flights=page.flights,
             fetched_at=self._now(),
@@ -167,6 +234,9 @@ class FlightService:
         # A flight number matches a handful of rows at most, so a lookup is
         # never paged; wrapping it lets both kinds share one fetch path.
         return FlightPage(flights=await self._provider.get_flight_by_number(flight_number))
+
+    def _monotonic_now(self) -> float:
+        return time.monotonic() if self._monotonic is None else self._monotonic()
 
     def _now(self) -> datetime:
         return datetime.now(timezone.utc) if self._clock is None else self._clock()

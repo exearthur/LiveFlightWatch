@@ -380,6 +380,7 @@ export default function Flights() {
               countLabel="flights"
               fetchedAt={data.fetched_at}
               cached={data.cached}
+              stale={data.stale}
               isFetching={isFetching}
               onRefresh={() => refetch()}
               partial={
@@ -396,6 +397,7 @@ export default function Flights() {
               countLabel={lookupData.flights.length === 1 ? "result" : "results"}
               fetchedAt={lookupData.fetched_at}
               cached={lookupData.cached}
+              stale={lookupData.stale}
               isFetching={isLookupFetching}
               onRefresh={() => refetchLookup()}
             />

@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     aerodatabox_api_key: str = ""
     aerodatabox_base_url: str = "https://aerodatabox.p.rapidapi.com"
     cache_ttl_seconds: int = 300
+    # After the provider reports its rate limit or quota, how long (seconds)
+    # the app makes no further calls to it. Meanwhile expired results are
+    # served as stale, and searches with nothing cached get a 429.
+    provider_cooldown_seconds: int = Field(default=900, ge=1)
     cache_max_entries: int = Field(default=DEFAULT_MAX_ENTRIES, ge=1)
     cors_origins: str = "http://localhost:5173"
     # Airport weather (METAR) from aviationweather.gov: free, with no key.
