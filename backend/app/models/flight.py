@@ -92,6 +92,10 @@ class FlightsResponse(BaseModel):
     # True when this is expired data, served because the provider is refusing
     # calls (its rate limit was hit). `fetched_at` is still the real fetch time.
     stale: bool = False
+    # When asking again can first return newer data: the moment the cache entry
+    # expires, or for stale data the end of the provider cooldown. Clients
+    # poll at this time instead of on a fixed interval.
+    expires_at: datetime
 
 
 class FlightLookupResponse(BaseModel):
@@ -106,3 +110,4 @@ class FlightLookupResponse(BaseModel):
     flights: list[Flight]
     # As on FlightsResponse.
     stale: bool = False
+    expires_at: datetime

@@ -2,7 +2,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import partial
 
 from app.core.cache import TTLCache
@@ -83,6 +83,7 @@ class FlightService:
             truncated=snapshot.truncated,
             total_available=snapshot.total_available,
             stale=stale,
+            expires_at=self._expires_at(snapshot, stale),
         )
 
     async def get_flight_by_number(
@@ -101,7 +102,20 @@ class FlightService:
             cached=cached,
             flights=snapshot.flights,
             stale=stale,
+            expires_at=self._expires_at(snapshot, stale),
         )
+
+    def _expires_at(self, snapshot: FlightSnapshot, stale: bool) -> datetime:
+        """When asking again can first return newer data than ``snapshot``.
+
+        Fresh data expires one cache TTL after it was fetched: the cache stores
+        it the moment the fetch completes, which is also when ``fetched_at`` is
+        stamped. Stale data has expired already, and nothing newer can arrive
+        before the provider cooldown ends.
+        """
+        if stale:
+            return self._now() + timedelta(seconds=self._cooldown_remaining() or 0)
+        return snapshot.fetched_at + timedelta(seconds=self._cache.ttl_seconds)
 
     async def _get_snapshot(
         self,

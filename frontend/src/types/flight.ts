@@ -57,6 +57,12 @@ export interface FlightsResponse {
    * calls after a rate limit. `fetched_at` is still when it was fetched.
    */
   stale?: boolean;
+  /**
+   * When asking again can first return newer data (the cache entry's expiry,
+   * or the end of the provider cooldown for stale data). Polling waits until
+   * then. Absent from responses older than the field.
+   */
+  expires_at?: string;
 }
 
 export interface FlightLookupResponse {
@@ -66,6 +72,8 @@ export interface FlightLookupResponse {
   flights: Flight[];
   /** As on FlightsResponse. */
   stale?: boolean;
+  /** As on FlightsResponse. */
+  expires_at?: string;
 }
 
 /** Flight rules from ceiling and visibility: visual, marginal visual, instrument, low instrument. */
