@@ -43,12 +43,12 @@ class _FakeService:
         self._response = response
         self._error = error
 
-    async def get_flights(self, airport, flight_type):
+    async def get_flights(self, airport, flight_type, before_upstream_call=None):
         if self._error is not None:
             raise self._error
         return self._response
 
-    async def get_flight_by_number(self, flight_number):
+    async def get_flight_by_number(self, flight_number, before_upstream_call=None):
         if self._error is not None:
             raise self._error
         return self._response
@@ -113,7 +113,7 @@ def test_flight_type_defaults_to_departures(monkeypatch):
     seen: dict = {}
 
     class RecordingService(_FakeService):
-        async def get_flights(self, airport, flight_type):
+        async def get_flights(self, airport, flight_type, before_upstream_call=None):
             seen["flight_type"] = flight_type
             return FlightsResponse(
                 airport=airport,

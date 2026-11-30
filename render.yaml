@@ -23,3 +23,8 @@ services:
         sync: false
       - key: CACHE_TTL_SECONDS
         value: "300"
+      # Render's proxy appends the caller's address to X-Forwarded-For. With 0
+      # every visitor would look like the proxy and share one rate-limit
+      # allowance. See backend/.env.example.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"

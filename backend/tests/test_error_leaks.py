@@ -440,10 +440,14 @@ class _CarelessService:
     def __init__(self, error: Exception) -> None:
         self._error = error
 
-    async def get_flights(self, airport: str, flight_type: str) -> None:
+    async def get_flights(
+        self, airport: str, flight_type: str, before_upstream_call: object = None
+    ) -> None:
         raise self._error
 
-    async def get_flight_by_number(self, flight_number: str) -> None:
+    async def get_flight_by_number(
+        self, flight_number: str, before_upstream_call: object = None
+    ) -> None:
         raise self._error
 
 

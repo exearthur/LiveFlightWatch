@@ -42,10 +42,16 @@ class FlightService:
         # The provider call currently running for each cache key, if any.
         self._in_flight: dict[str, asyncio.Task[FlightSnapshot]] = {}
 
-    async def get_flights(self, airport: str, flight_type: FlightType) -> FlightsResponse:
+    async def get_flights(
+        self,
+        airport: str,
+        flight_type: FlightType,
+        before_upstream_call: Callable[[], None] | None = None,
+    ) -> FlightsResponse:
         snapshot, cached = await self._get_snapshot(
             f"{airport}:{flight_type}",
             lambda: self._provider.get_flights(airport, flight_type),
+            before_upstream_call,
         )
         return FlightsResponse(
             airport=airport,
@@ -55,10 +61,15 @@ class FlightService:
             flights=snapshot.flights,
         )
 
-    async def get_flight_by_number(self, flight_number: str) -> FlightLookupResponse:
+    async def get_flight_by_number(
+        self,
+        flight_number: str,
+        before_upstream_call: Callable[[], None] | None = None,
+    ) -> FlightLookupResponse:
         snapshot, cached = await self._get_snapshot(
             f"lookup:{flight_number}",
             lambda: self._provider.get_flight_by_number(flight_number),
+            before_upstream_call,
         )
         return FlightLookupResponse(
             flight_number=flight_number,
@@ -71,6 +82,7 @@ class FlightService:
         self,
         cache_key: str,
         fetch: Callable[[], Awaitable[list[Flight]]],
+        before_upstream_call: Callable[[], None] | None = None,
     ) -> tuple[FlightSnapshot, bool]:
         """Return the snapshot for ``cache_key`` and whether it came from cache.
 
@@ -79,6 +91,11 @@ class FlightService:
         cost a single provider call. Everyone who shared that call gets its
         snapshot, and so the same ``fetched_at``, reported as not cached; if
         it failed, everyone gets its exception.
+
+        ``before_upstream_call`` is called only when this request is the one
+        that starts a provider call, just before it does: not on a cache hit
+        and not when joining a call already running. If it raises, no call
+        is started and the exception reaches this caller alone.
         """
         cached_snapshot = self._cache.get(cache_key)
         if cached_snapshot is not None:
@@ -88,6 +105,8 @@ class FlightService:
         # A finished task can still be listed for an instant, until its done
         # callback runs. Joining it would hand this request an old outcome.
         if task is None or task.done():
+            if before_upstream_call is not None:
+                before_upstream_call()
             task = self._start_fetch(cache_key, fetch)
         # wait() leaves the task running if this caller is cancelled (awaiting
         # the task directly would cancel it for everyone), and unlike shield()

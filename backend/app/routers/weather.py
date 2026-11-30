@@ -7,13 +7,18 @@ from app.config import Settings
 from app.core.cache import TTLCache
 from app.models.weather import WeatherResponse
 from app.providers.aviationweather import AviationWeatherClient
+from app.routers.dependencies import enforce_request_limit
 from app.services.weather_service import (
     NoWeatherReportError,
     UnknownAirportError,
     WeatherService,
 )
 
-router = APIRouter(prefix="/api", tags=["weather"])
+router = APIRouter(
+    prefix="/api",
+    tags=["weather"],
+    dependencies=[Depends(enforce_request_limit)],
+)
 
 UNKNOWN_AIRPORT_DETAIL = "There is no weather station on record for that airport code."
 NO_REPORT_DETAIL = "That airport has no current weather report."

@@ -24,6 +24,14 @@ def _airports() -> dict[str, AirportLocation]:
     }
 
 
+class UnknownAirportCodeError(Exception):
+    """The requested IATA code is not in the airport table."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(f"Unknown airport code: {code}")
+        self.code = code
+
+
 def airport_for_iata(iata: str) -> AirportLocation | None:
     """The airport with this IATA code, or None for one not in the table."""
     return _airports().get(iata.strip().upper())

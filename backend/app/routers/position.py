@@ -8,9 +8,14 @@ from app.core.airport_codes import airport_for_iata
 from app.core.cache import TTLCache
 from app.models.position import AirportsResponse, PositionResponse
 from app.providers.adsblol import AdsbLolClient
+from app.routers.dependencies import enforce_request_limit
 from app.services.position_service import PositionService
 
-router = APIRouter(prefix="/api", tags=["position"])
+router = APIRouter(
+    prefix="/api",
+    tags=["position"],
+    dependencies=[Depends(enforce_request_limit)],
+)
 
 # An ICAO airline designator (three letters) and a flight number, with up to
 # two trailing letters: "DAL27", "BAW178A".
@@ -62,7 +67,8 @@ async def get_airports(
     requested = [code.strip().upper() for code in codes.split(",") if code.strip()]
     if not requested or len(requested) > MAX_AIRPORT_CODES:
         raise HTTPException(
-            status_code=422, detail=f"Give between 1 and {MAX_AIRPORT_CODES} airport codes."
+            status_code=422,
+            detail=f"Give between 1 and {MAX_AIRPORT_CODES} airport codes.",
         )
     found = [airport for code in dict.fromkeys(requested) if (airport := airport_for_iata(code))]
     return AirportsResponse(airports=found)

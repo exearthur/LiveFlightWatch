@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
 from app.core.http_client import create_http_client, redacted_http_logs
+from app.core.rate_limit import ClientRateLimits, FixedWindowRateLimiter
 from app.core.redaction import SecretRedactor
 from app.errors import register_error_handlers
 from app.routers.flights import build_flight_service
@@ -20,12 +21,16 @@ from app.routers.weather import router as weather_router
 def create_app(
     settings: Settings,
     http_client_factory: Callable[[], httpx.AsyncClient] = create_http_client,
+    rate_limit_clock: Callable[[], float] | None = None,
 ) -> FastAPI:
     """Builds the application.
 
     `http_client_factory` is called once, when the app starts, to make the
     HTTP client every upstream call goes through. Tests pass one that
     returns a client with a mocked transport.
+
+    `rate_limit_clock` is the monotonic clock, in seconds, the per-client
+    rate limiters measure their windows with. Tests pass one they control.
     """
     redactor = SecretRedactor([settings.aviationstack_api_key, settings.aerodatabox_api_key])
 
@@ -50,11 +55,31 @@ def create_app(
 
     app = FastAPI(title="LiveFlightWatch API", lifespan=lifespan)
 
+    # The limiters hold nothing that needs closing, so they are built here,
+    # once, instead of in the lifespan.
+    app.state.rate_limits = ClientRateLimits(
+        requests=FixedWindowRateLimiter(
+            limit=settings.rate_limit_requests,
+            window_seconds=settings.rate_limit_window_seconds,
+            max_clients=settings.rate_limit_max_clients,
+            clock=rate_limit_clock,
+        ),
+        upstream_calls=FixedWindowRateLimiter(
+            limit=settings.rate_limit_upstream_calls,
+            window_seconds=settings.rate_limit_upstream_window_seconds,
+            max_clients=settings.rate_limit_max_clients,
+            clock=rate_limit_clock,
+        ),
+        trusted_proxy_hops=settings.trusted_proxy_hops,
+    )
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
         allow_methods=["GET"],
         allow_headers=["*"],
+        # Lets the frontend, on another origin, read how long to wait.
+        expose_headers=["Retry-After"],
     )
 
     register_error_handlers(app, redactor)
