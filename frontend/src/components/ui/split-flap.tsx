@@ -54,10 +54,14 @@ const FlapCell = memo(function FlapCell({
   const [flipId, setFlipId] = useState(0);
   const currentRef = useRef(current);
 
+  // With reduced motion the cell shows its target straight away. Adjusting the
+  // state while rendering, rather than in the effect, skips a second render
+  // and the frame in which the old character would still show.
+  if (reduceMotion && current !== target) setCurrent(target);
+
   useEffect(() => {
     if (reduceMotion) {
       currentRef.current = target;
-      setCurrent(target);
       return;
     }
     if (target === currentRef.current) return;
