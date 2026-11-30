@@ -377,7 +377,7 @@ export default function Flights() {
           {mode === "airport" && isValidAirport && data && (
             <FlightsResultsHeader
               count={filteredFlights.length}
-              countLabel="flights"
+              countLabel={filteredFlights.length === 1 ? "flight" : "flights"}
               fetchedAt={data.fetched_at}
               cached={data.cached}
               stale={data.stale}

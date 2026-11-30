@@ -180,7 +180,7 @@ describe("Flights page — data age", () => {
 
     setAirportInput("jfk");
 
-    expect(await screen.findByText(/flights · updated just now$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^flight · updated just now$/)).toBeInTheDocument();
   });
 
   it("labels cached airport flights with the age of the data, not of the response", async () => {
@@ -193,7 +193,7 @@ describe("Flights page — data age", () => {
 
     setAirportInput("jfk");
 
-    expect(await screen.findByText(/flights · updated 3m ago \(cached\)$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^flight · updated 3m ago \(cached\)$/)).toBeInTheDocument();
   });
 
   it("labels a cached flight-number lookup with the age of the data", async () => {
@@ -209,6 +209,30 @@ describe("Flights page — data age", () => {
 
     expect(await screen.findByText(/result · updated 3m ago \(cached\)$/)).toBeInTheDocument();
     expect(mockedGetFlightByNumber).toHaveBeenCalledWith("AA100");
+  });
+});
+
+describe("Flights page — result count", () => {
+  beforeEach(() => {
+    mockedGetFlights.mockReset();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("says 'flight' for one flight and 'flights' for several", async () => {
+    mockedGetFlights.mockResolvedValue(jfkDeparturesMultiDestination);
+    renderFlights();
+
+    setAirportInput("jfk");
+    expect(await screen.findByText(/^flights · updated/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Destination"), { target: { value: "LAX" } });
+
+    expect(await screen.findByText(/^flight · updated/)).toBeInTheDocument();
+    expect(screen.queryByText(/flights · updated/)).not.toBeInTheDocument();
   });
 });
 
@@ -522,7 +546,7 @@ describe("Flights page — partial boards", () => {
 
     setAirportInput("jfk");
 
-    expect(await screen.findByText(/flights · updated/)).toBeInTheDocument();
+    expect(await screen.findByText(/^flight · updated/)).toBeInTheDocument();
     expect(screen.queryByText("Partial list")).not.toBeInTheDocument();
   });
 });
