@@ -4,11 +4,30 @@ services:
     runtime: docker
     dockerContext: backend
     dockerfilePath: backend/Dockerfile
+    # Answered without any upstream call and outside the rate-limited /api
+    # routes, so a provider outage never gets the app restarted.
+    healthCheckPath: /healthz
     plan: free
     envVars:
+      # "aviationstack" or "aerodatabox". Change it here rather than in the
+      # dashboard, because a Blueprint sync can reset a value edited there. Set
+      # the chosen provider's API key on the service first: the app will not
+      # start without it.
+      - key: FLIGHT_PROVIDER
+        value: aviationstack
       - key: AVIATIONSTACK_API_KEY
+        sync: false
+      # RapidAPI key for AeroDataBox. Only used when FLIGHT_PROVIDER is
+      # "aerodatabox". Render asks for sync: false values only when the
+      # Blueprint is first created, so add it to an existing service by hand.
+      - key: AERODATABOX_API_KEY
         sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: CACHE_TTL_SECONDS
         value: "300"
+      # Render's proxy appends the caller's address to X-Forwarded-For. With 0
+      # every visitor would look like the proxy and share one rate-limit
+      # allowance. See backend/.env.example.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"

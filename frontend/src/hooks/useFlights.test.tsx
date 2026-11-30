@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getFlights } from "@/lib/api";
+import { getFlightByNumber, getFlights } from "@/lib/api";
+import { useFlightLookup } from "@/hooks/useFlightLookup";
 import { useFlights } from "@/hooks/useFlights";
+import { EXPIRY_SLACK_MS, FALLBACK_POLL_MS } from "@/lib/polling";
 import type { FlightsResponse } from "@/types/flight";
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -12,6 +14,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
   return {
     ...actual,
     getFlights: vi.fn(),
+    getFlightByNumber: vi.fn(),
   };
 });
 
@@ -108,3 +111,69 @@ describe("useFlights", () => {
     10_000,
   );
 });
+
+describe("polling on the data's expiry", () => {
+  const NOW = new Date("2026-11-29T12:00:00Z");
+  const mockedLookup = vi.mocked(getFlightByNumber);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    mockedGetFlights.mockReset();
+    mockedLookup.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function elapse(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  const expiringIn = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
+
+  it("refetches an airport board just after the backend says it expires, not before", async () => {
+    mockedGetFlights.mockResolvedValue({ ...sampleResponse, expires_at: expiringIn(300_000) });
+    renderHook(() => useFlights("JFK", "departures"), { wrapper: createWrapper() });
+    await elapse(0);
+    expect(mockedGetFlights).toHaveBeenCalledTimes(1);
+
+    // The old fixed 45-second poll would have fired six times by now.
+    await elapse(300_000 + EXPIRY_SLACK_MS - 1);
+    expect(mockedGetFlights).toHaveBeenCalledTimes(1);
+
+    await elapse(1);
+    expect(mockedGetFlights).toHaveBeenCalledTimes(2);
+  });
+
+  it("refetches a flight-number lookup on its expiry too", async () => {
+    mockedLookup.mockResolvedValue({
+      flight_number: "AA100",
+      fetched_at: NOW.toISOString(),
+      cached: false,
+      flights: [],
+      expires_at: expiringIn(120_000),
+    });
+    renderHook(() => useFlightLookup("AA100"), { wrapper: createWrapper() });
+    await elapse(0);
+
+    await elapse(120_000 + EXPIRY_SLACK_MS - 1);
+    expect(mockedLookup).toHaveBeenCalledTimes(1);
+    await elapse(1);
+    expect(mockedLookup).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the old interval for a response without an expiry", async () => {
+    mockedGetFlights.mockResolvedValue(sampleResponse);
+    renderHook(() => useFlights("JFK", "departures"), { wrapper: createWrapper() });
+    await elapse(0);
+
+    await elapse(FALLBACK_POLL_MS);
+
+    expect(mockedGetFlights).toHaveBeenCalledTimes(2);
+  });
+});
+

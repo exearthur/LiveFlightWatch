@@ -7,7 +7,7 @@ on:
 
 jobs:
   backend:
-    name: Backend tests
+    name: Backend lint, type check & tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,13 +20,21 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
-      - name: Run tests
-        run: pytest
+      - name: Lint
+        run: ruff check .
+
+      - name: Type check
+        run: mypy
+
+      - name: Run tests with coverage
+        run: pytest --cov
 
   frontend:
     name: Frontend lint, test & build
@@ -50,8 +58,48 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test
-        run: npm run test
+      - name: Test with coverage
+        run: npm run test:coverage
 
       - name: Build
         run: npm run build
+
+  e2e:
+    name: Frontend end-to-end smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Only the headless Chromium build the suite runs in, plus the system
+      # libraries it needs.
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      # Builds the app, serves it with `vite preview` and runs the specs
+      # against a mocked API (see frontend/playwright.config.ts).
+      - name: Run end-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7

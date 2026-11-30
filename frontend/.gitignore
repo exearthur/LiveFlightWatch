@@ -10,8 +10,15 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage
 *.local
 *.tsbuildinfo
+
+# Playwright (npm run test:e2e)
+dist-e2e
+test-results
+playwright-report
+blob-report
 
 # Editor directories and files
 .vscode/*

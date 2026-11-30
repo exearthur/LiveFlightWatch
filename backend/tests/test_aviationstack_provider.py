@@ -1,12 +1,20 @@
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 
 from app.providers.aviationstack import AviationStackProvider, _clean
 from app.providers.base import ProviderError
 
-PROVIDER = AviationStackProvider(api_key="test-key", base_url="https://example.invalid")
+# The mapping tests below never send a request, so this provider's client is
+# a placeholder. Tests that do send one build their own with `_provider()`.
+PROVIDER = AviationStackProvider(
+    api_key="test-key",
+    base_url="https://example.invalid",
+    client=MagicMock(spec=httpx.AsyncClient),
+)
 
 
 def _mock_http_response(status_code: int = 200, json_data=None, text: str = ""):
@@ -18,14 +26,17 @@ def _mock_http_response(status_code: int = 200, json_data=None, text: str = ""):
 
 
 def _mock_async_client(response):
-    """Builds a mock standing in for `httpx.AsyncClient(...)` used as an
-    `async with ... as client:` context manager, with `client.get(...)`
-    resolving to `response`."""
-    client = MagicMock()
+    """Builds a mock standing in for the app's shared `httpx.AsyncClient`,
+    with `client.get(...)` resolving to `response`."""
+    client = MagicMock(spec=httpx.AsyncClient)
     client.get = AsyncMock(return_value=response)
-    client.__aenter__ = AsyncMock(return_value=client)
-    client.__aexit__ = AsyncMock(return_value=False)
     return client
+
+
+def _provider(client) -> AviationStackProvider:
+    return AviationStackProvider(
+        api_key="test-key", base_url="https://example.invalid", client=client
+    )
 
 
 def _raw_flight(**overrides):
@@ -34,6 +45,7 @@ def _raw_flight(**overrides):
         "flight_status": "active",
         "departure": {
             "airport": "John F Kennedy International",
+            "timezone": "America/New_York",
             "iata": "JFK",
             "terminal": "4",
             "gate": "B22",
@@ -44,6 +56,7 @@ def _raw_flight(**overrides):
         },
         "arrival": {
             "airport": "Los Angeles International",
+            "timezone": "America/Los_Angeles",
             "iata": "LAX",
             "terminal": "B",
             "gate": None,
@@ -89,9 +102,11 @@ def test_to_flight_maps_departure_fields():
     assert flight.destination.name == "Los Angeles International"
     assert flight.terminal == "4"
     assert flight.gate == "B22"
-    assert flight.scheduled_time is not None
-    assert flight.estimated_time is not None
+    # 10:00 and 10:05 on the wall clock at JFK in September (EDT, UTC-4)
+    assert flight.scheduled_time == datetime(2026, 9, 18, 14, 0, tzinfo=timezone.utc)
+    assert flight.estimated_time == datetime(2026, 9, 18, 14, 5, tzinfo=timezone.utc)
     assert flight.actual_time is None
+    assert flight.timezone == "America/New_York"
     assert flight.status == "active"
 
 
@@ -104,6 +119,9 @@ def test_to_flight_maps_arrival_fields_using_arrival_leg():
     # for arrivals, terminal/gate/times come from the arrival leg, not departure
     assert flight.terminal == "B"
     assert flight.gate is None
+    # 13:00 on the wall clock at LAX in September (PDT, UTC-7)
+    assert flight.scheduled_time == datetime(2026, 9, 18, 20, 0, tzinfo=timezone.utc)
+    assert flight.timezone == "America/Los_Angeles"
     assert flight.status == "active"
 
 
@@ -220,13 +238,11 @@ def test_flight_number_falls_back_to_unknown_when_both_placeholders():
 # --- get_flight_by_number() -------------------------------------------------
 
 
-@patch("app.providers.aviationstack.httpx.AsyncClient")
-def test_get_flight_by_number_queries_flight_iata_and_normalizes_result(mock_client_cls):
+def test_get_flight_by_number_queries_flight_iata_and_normalizes_result():
     response = _mock_http_response(json_data={"data": [_raw_flight()]})
     client = _mock_async_client(response)
-    mock_client_cls.return_value = client
 
-    flights = asyncio.run(PROVIDER.get_flight_by_number("DL123"))
+    flights = asyncio.run(_provider(client).get_flight_by_number("DL123"))
 
     assert len(flights) == 1
     assert flights[0].flight_number == "DL123"
@@ -241,52 +257,46 @@ def test_get_flight_by_number_queries_flight_iata_and_normalizes_result(mock_cli
     assert "arr_iata" not in call_kwargs["params"]
 
 
-@patch("app.providers.aviationstack.httpx.AsyncClient")
-def test_get_flight_by_number_with_no_matches_returns_empty_list(mock_client_cls):
+def test_get_flight_by_number_with_no_matches_returns_empty_list():
     response = _mock_http_response(json_data={"data": []})
-    mock_client_cls.return_value = _mock_async_client(response)
+    provider = _provider(_mock_async_client(response))
 
-    flights = asyncio.run(PROVIDER.get_flight_by_number("ZZ9999"))
+    flights = asyncio.run(provider.get_flight_by_number("ZZ9999"))
 
     assert flights == []
 
 
-@patch("app.providers.aviationstack.httpx.AsyncClient")
-def test_get_flight_by_number_raises_provider_error_on_non_200(mock_client_cls):
+def test_get_flight_by_number_raises_provider_error_on_non_200():
     response = _mock_http_response(status_code=500, text="server error")
-    mock_client_cls.return_value = _mock_async_client(response)
+    provider = _provider(_mock_async_client(response))
 
     with pytest.raises(ProviderError):
-        asyncio.run(PROVIDER.get_flight_by_number("DL123"))
+        asyncio.run(provider.get_flight_by_number("DL123"))
 
 
-@patch("app.providers.aviationstack.httpx.AsyncClient")
-def test_get_flight_by_number_raises_provider_error_on_api_error_payload(mock_client_cls):
+def test_get_flight_by_number_raises_provider_error_on_api_error_payload():
     response = _mock_http_response(json_data={"error": {"info": "invalid access_key"}})
-    mock_client_cls.return_value = _mock_async_client(response)
+    provider = _provider(_mock_async_client(response))
 
     with pytest.raises(ProviderError):
-        asyncio.run(PROVIDER.get_flight_by_number("DL123"))
+        asyncio.run(provider.get_flight_by_number("DL123"))
 
 
-@patch("app.providers.aviationstack.httpx.AsyncClient")
-def test_get_flight_by_number_raises_provider_error_when_data_field_missing(mock_client_cls):
+def test_get_flight_by_number_raises_provider_error_when_data_field_missing():
     response = _mock_http_response(json_data={"pagination": {}})
-    mock_client_cls.return_value = _mock_async_client(response)
+    provider = _provider(_mock_async_client(response))
 
     with pytest.raises(ProviderError):
-        asyncio.run(PROVIDER.get_flight_by_number("DL123"))
+        asyncio.run(provider.get_flight_by_number("DL123"))
 
 
-@patch("app.providers.aviationstack.httpx.AsyncClient")
-def test_get_flights_still_sends_dep_iata_for_departures(mock_client_cls):
+def test_get_flights_still_sends_dep_iata_for_departures():
     """Guards the _fetch() extraction: get_flights() must keep its own
     dep_iata/arr_iata params and not regress into a flight_iata lookup."""
     response = _mock_http_response(json_data={"data": [_raw_flight()]})
     client = _mock_async_client(response)
-    mock_client_cls.return_value = client
 
-    asyncio.run(PROVIDER.get_flights("JFK", "departures"))
+    asyncio.run(_provider(client).get_flights("JFK", "departures"))
 
     _, call_kwargs = client.get.call_args
     assert call_kwargs["params"]["dep_iata"] == "JFK"
