@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from app.config import Settings
 from app.core.airport_codes import UnknownAirportCodeError, airport_for_iata
 from app.core.cache import TTLCache
+from app.core.observability import Metrics
 from app.models.flight import (
     FlightLookupResponse,
     FlightSnapshot,
@@ -29,7 +30,9 @@ router = APIRouter(
 FLIGHT_NUMBER_PATTERN = "^[A-Za-z]{2,3}[0-9]{1,4}[A-Za-z]?$"
 
 
-def build_flight_service(settings: Settings, http_client: httpx.AsyncClient) -> FlightService:
+def build_flight_service(
+    settings: Settings, http_client: httpx.AsyncClient, metrics: Metrics | None = None
+) -> FlightService:
     """Builds the service the routes use. Called once, by the app's lifespan,
     with the HTTP client the lifespan owns."""
     provider = build_provider(settings, http_client)
@@ -41,6 +44,7 @@ def build_flight_service(settings: Settings, http_client: httpx.AsyncClient) -> 
         provider=provider,
         cache=cache,
         cooldown_seconds=settings.provider_cooldown_seconds,
+        metrics=metrics,
     )
 
 

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from functools import partial
 
 from app.core.cache import TTLCache
+from app.core.observability import Metrics, note_request
 from app.models.flight import (
     FlightLookupResponse,
     FlightPage,
@@ -52,12 +53,15 @@ class FlightService:
         clock: Callable[[], datetime] | None = None,
         cooldown_seconds: float = DEFAULT_COOLDOWN_SECONDS,
         monotonic: Callable[[], float] | None = None,
+        metrics: Metrics | None = None,
     ) -> None:
         self._provider = provider
         self._cache = cache
         self._clock = clock
         self._cooldown_seconds = cooldown_seconds
         self._monotonic = monotonic
+        # Counts cache hits, misses, stale answers and provider rate limits.
+        self._metrics = metrics if metrics is not None else Metrics()
         # When, on the monotonic clock, the provider may be called again.
         self._cooldown_until: float | None = None
         # The provider call currently running for each cache key, if any.
@@ -140,7 +144,11 @@ class FlightService:
         """
         cached_snapshot = self._cache.get(cache_key)
         if cached_snapshot is not None:
+            self._metrics.increment("flights.cache_hits")
+            note_request(cache="hit")
             return cached_snapshot, True, False
+        self._metrics.increment("flights.cache_misses")
+        note_request(cache="miss")
 
         task = self._in_flight.get(cache_key)
         # A finished task can still be listed for an instant, until its done
@@ -175,6 +183,8 @@ class FlightService:
         none."""
         stale = self._cache.get_stale(cache_key)
         if stale is not None:
+            self._metrics.increment("flights.stale_served")
+            note_request(cache="stale")
             return stale, True, True
         raise RateLimitError(reason, retry_after_seconds=retry_after)
 
@@ -217,6 +227,7 @@ class FlightService:
         try:
             page = await fetch()
         except RateLimitError:
+            self._metrics.increment("provider.rate_limited")
             self._cooldown_until = self._monotonic_now() + self._cooldown_seconds
             logger.warning(
                 "Flight provider rate limit hit; no calls to it for %ss, serving stale data",

@@ -142,8 +142,7 @@ Flight provider failure on GET /api/flights, responding 502: AviationStack retur
 
 API keys are redacted before anything is logged. That includes the request
 line httpx logs for every upstream call, which for AviationStack would
-otherwise contain `access_key=<your key>`. The app adds no log handlers or
-formats of its own; it uses whatever uvicorn or the host has configured.
+otherwise contain `access_key=<your key>`.
 
 ### After a rate limit: cooldown and stale data
 
@@ -165,6 +164,35 @@ stale data rather than an error whenever there is some. These requests do not
 count against the per-client provider-call allowance, since none reaches the
 provider. Other provider failures (a `502`) start no cooldown. The cooldown is
 held in memory, so it is per process, like the cache.
+
+## Health, logs and metrics
+
+- **`GET /healthz`** returns `200 {"status": "ok"}` without calling any
+  upstream. It is Render's `healthCheckPath`, so a provider that is down or out
+  of quota never gets the app restarted. Like `/metrics`, it sits outside
+  `/api`, so the per-client rate limits never apply to it.
+- **Logs** from the app's own loggers (`app.*`) go to stdout as one JSON object
+  per line, at `LOG_LEVEL` (default `INFO`). Each request writes one line:
+
+  ```json
+  {"time": "...", "level": "INFO", "logger": "app.access", "message": "GET /api/flights 200",
+   "event": "request", "method": "GET", "path": "/api/flights", "status": 200,
+   "duration_ms": 3.4, "cache": "hit"}
+  ```
+
+  `cache` is `hit`, `miss` or `stale` on the flight routes, and `null` when the
+  cache was never consulted (a 404 for an unknown airport, a 429 from the
+  per-client limit). Health checks are logged at `DEBUG`. Each upstream call
+  writes an `upstream_call` line with `host`, `path`, `status` and `latency_ms`
+  (to the response headers). Only paths are logged, never query strings: that
+  is where AviationStack's key travels. The Docker image runs uvicorn with
+  `--no-access-log`, since these lines replace its access log.
+- **`GET /metrics`** reports counters since the process started:
+  `http.requests`, `http.responses_429`, `http.responses_5xx`,
+  `flights.cache_hits`, `flights.cache_misses`, `flights.stale_served`,
+  `upstream.calls`, `upstream.responses_429` and `provider.rate_limited`. It
+  also reports the count, mean and max of `upstream.latency_ms`. Like the cache,
+  they are per process and start again from zero on a restart.
 
 ## Running tests
 
