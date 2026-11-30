@@ -38,6 +38,7 @@ backend/
     models/         Pydantic response schemas
     core/           TTL cache
   tests/
+  loadtest/         Locust load test against the app with a mocked provider
 frontend/
   src/
     pages/          Flights (home), Favorites, About, Contact
@@ -92,6 +93,41 @@ npm run test:e2e
 ```
 
 Playwright builds the frontend, serves it with `vite preview` and drives it in headless Chromium: searching an airport, filtering, saving a favorite, a rate-limited API and a flight-number lookup. The API is mocked in the browser from `frontend/e2e/fixtures/flights.ts`, so it needs no backend, no `.env` file and no API key. After a failure, `npx playwright show-report` opens the report with a trace of each failed test; CI uploads the same report as an artifact.
+
+### Load test
+
+```
+cd backend
+pip install -r requirements-dev.txt -r loadtest/requirements.txt
+python loadtest/run_load_test.py            # 50 users, 30 s per scenario
+python loadtest/run_load_test.py --users 1  # unloaded latency
+```
+
+The runner starts the real backend under one uvicorn process, as on Render. Only the call to AviationStack is replaced: an in-process mock answers it with a 100-flight page (`backend/loadtest/mock_app.py`), so the test spends no quota and makes no network call. The runner then drives `GET /api/flights` with Locust (`backend/loadtest/locustfile.py`) in three scenarios:
+
+- **Cache hit:** one board, already cached.
+- **Cache miss:** a cache TTL of 0 and a different airport and direction on every request, so each request is parsed from the mocked upstream response. This runs once with the mock answering at once (the app's own cost) and once with it taking 200 ms.
+
+After each scenario the runner checks the app's `/metrics` counters (LFW-6). If the hits and misses aren't what the scenario says, it fails rather than reporting numbers that measured something else.
+
+**Results**, measured 2026-11-29 on a 16-thread AMD desktop (Windows 11, Python 3.14), every request answered without error:
+
+| Path | Users | Requests/s | p50 | p95 |
+|---|---:|---:|---:|---:|
+| Cache hit | 1 | 757 | 1 ms | 1 ms |
+| Cache miss, upstream instant | 1 | 213 | 4 ms | 6 ms |
+| Cache miss, upstream 200 ms | 1 | 5 | 220 ms | 220 ms |
+| Cache hit | 50 | **1,139** | 43 ms | 47 ms |
+| Cache miss, upstream instant | 50 | **222** | 210 ms | 280 ms |
+| Cache miss, upstream 200 ms | 50 | 126 | 400 ms | 460 ms |
+
+How to read these numbers:
+
+- **Throughput:** one process serves about 1,100 cached boards a second, about 5× the rate of misses. A miss costs about 4 ms of CPU: parsing 100 rows, placing each time in its airport's zone, and building the response.
+- **The 50-user latencies** are what each request waited at that saturation point, mostly queueing behind the others.
+- **The 1-user rows** show the cost of a request on an idle server.
+- **The 200 ms scenario** carries about 20 ms beyond the mock's delay, more than the 4 ms a miss costs. Windows' ~15 ms timer resolution is the likely cause.
+- **On Render:** the free plan gives the process a fraction of one CPU, so expect less there. Rerun the script on the target machine before quoting numbers for it.
 
 ## API reference
 
