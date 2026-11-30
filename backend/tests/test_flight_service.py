@@ -9,6 +9,7 @@ from app.models.flight import (
     Airport,
     Flight,
     FlightLookupResponse,
+    FlightPage,
     FlightSnapshot,
     FlightsResponse,
     FlightType,
@@ -26,9 +27,9 @@ class FakeProvider(FlightProvider):
         self.call_count = 0
         self.lookup_call_count = 0
 
-    async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
+    async def get_flights(self, airport: str, flight_type: FlightType) -> FlightPage:
         self.call_count += 1
-        return self._flights
+        return FlightPage(flights=self._flights)
 
     async def get_flight_by_number(self, flight_number: str) -> list[Flight]:
         self.lookup_call_count += 1
@@ -292,7 +293,7 @@ def test_fetch_time_is_taken_when_the_provider_responds() -> None:
     class SlowProvider(FakeProvider):
         """Takes two (fake) seconds to answer an airport search."""
 
-        async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
+        async def get_flights(self, airport: str, flight_type: FlightType) -> FlightPage:
             fake_time.advance(2)
             return await super().get_flights(airport, flight_type)
 

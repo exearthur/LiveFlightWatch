@@ -90,6 +90,30 @@ Zone lookups use Python's `zoneinfo`. `tzdata` is pinned in `requirements.txt`
 so they work on a host with no zone files of its own, such as Windows, and do
 not depend on what a container image happens to ship.
 
+## Provider page size
+
+**AviationStack returns one page of 100 rows.** The adapter sends no `limit`
+or `offset`. The same Atlanta departures call as above came back with 100 rows
+and:
+
+```json
+"pagination": {"limit": 100, "offset": 0, "count": 100, "total": 4881}
+```
+
+So a busy airport's board holds about 2% of what the provider has. The 4,881
+also counts every codeshare listing (60 of the 100 rows were codeshares of
+another row), so it overstates distinct flights. Fetching every page would
+take about 49 calls for one search, about half the free plan's 100 calls a
+month, so the app does not page. When `total` is more than `offset` plus the
+rows received, the adapter marks the result `truncated`. `/api/flights` then
+returns `"truncated": true` and `"total_available": 4881`, and the board says
+the list is partial. A missing or malformed `pagination` object is treated as a
+complete list.
+
+**AeroDataBox is not paged.** Its airport board covers a time window
+(`BOARD_OFFSET_MINUTES`, `BOARD_DURATION_MINUTES`) and returns everything in it
+at once, so its results are never truncated.
+
 ## Run
 
 ```

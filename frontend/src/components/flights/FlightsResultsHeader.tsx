@@ -14,11 +14,24 @@ interface FlightsResultsHeaderProps {
   cached: boolean;
   isFetching: boolean;
   onRefresh: () => void;
+  /**
+   * Set when the provider sent only part of the list: how many rows it sent
+   * and, when it says, how many it has.
+   */
+  partial?: {
+    received: number;
+    total: number | null;
+  };
   /** Shows the save-as-favorite toggle when provided. */
   favorite?: {
     isFavorite: boolean;
     onToggle: () => void;
   };
+}
+
+function partialDescription({ received, total }: { received: number; total: number | null }) {
+  const of = total === null ? "" : ` of ${total.toLocaleString("en-US")}`;
+  return `The data provider sent only its first ${received}${of} listings for this airport.`;
 }
 
 const iconButton =
@@ -40,6 +53,7 @@ export function FlightsResultsHeader({
   cached,
   isFetching,
   onRefresh,
+  partial,
   favorite,
 }: FlightsResultsHeaderProps) {
   const now = useNow();
@@ -51,6 +65,16 @@ export function FlightsResultsHeader({
         updated {timeAgo(fetchedAt, now)}
         {cached && " (cached)"}
       </span>
+      {partial && (
+        <span
+          role="status"
+          className="rounded-sm border border-board-amber/60 px-1.5 py-0.5 font-mono text-xs uppercase tracking-wide text-board-amber"
+          title={partialDescription(partial)}
+        >
+          Partial list
+          <span className="sr-only">: {partialDescription(partial)}</span>
+        </span>
+      )}
       {favorite && (
         <button
           type="button"

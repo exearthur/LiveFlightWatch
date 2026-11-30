@@ -118,3 +118,49 @@ describe("FlightsResultsHeader — data age", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("FlightsResultsHeader — partial list", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  function renderPartial(partial?: { received: number; total: number | null }) {
+    render(
+      <FlightsResultsHeader
+        count={100}
+        countLabel="flights"
+        fetchedAt={new Date().toISOString()}
+        cached={false}
+        isFetching={false}
+        onRefresh={() => {}}
+        partial={partial}
+      />,
+    );
+  }
+
+  it("shows a partial-list notice with the provider's total", () => {
+    renderPartial({ received: 100, total: 4881 });
+
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("Partial list");
+    expect(notice).toHaveAttribute(
+      "title",
+      "The data provider sent only its first 100 of 4,881 listings for this airport.",
+    );
+  });
+
+  it("leaves the total out when the provider gave none", () => {
+    renderPartial({ received: 100, total: null });
+
+    expect(screen.getByRole("status")).toHaveAttribute(
+      "title",
+      "The data provider sent only its first 100 listings for this airport.",
+    );
+  });
+
+  it("shows no notice for a complete list", () => {
+    renderPartial();
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});

@@ -20,6 +20,7 @@ from app.models.flight import (
     Airport,
     Flight,
     FlightLookupResponse,
+    FlightPage,
     FlightSnapshot,
     FlightsResponse,
     FlightType,
@@ -56,8 +57,8 @@ class GatedProvider(FlightProvider):
         self.calls: list[str] = []
         self.waiting = 0
 
-    async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
-        return await self._call(f"{airport}:{flight_type}")
+    async def get_flights(self, airport: str, flight_type: FlightType) -> FlightPage:
+        return FlightPage(flights=await self._call(f"{airport}:{flight_type}"))
 
     async def get_flight_by_number(self, flight_number: str) -> list[Flight]:
         return await self._call(f"lookup:{flight_number}")

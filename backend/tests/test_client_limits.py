@@ -13,7 +13,7 @@ from app.core.cache import TTLCache
 from app.core.rate_limit import UNKNOWN_CLIENT, FixedWindowRateLimiter, client_key
 from app.errors import CLIENT_RATE_LIMITED_CODE, UNKNOWN_AIRPORT_CODE
 from app.main import create_app
-from app.models.flight import Flight, FlightSnapshot, FlightType
+from app.models.flight import Flight, FlightPage, FlightSnapshot, FlightType
 from app.providers.base import FlightProvider
 from app.routers.flights import get_flight_service
 from app.services.flight_service import FlightService
@@ -154,9 +154,9 @@ class _CountingProvider(FlightProvider):
     def __init__(self) -> None:
         self.calls: list[str] = []
 
-    async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
+    async def get_flights(self, airport: str, flight_type: FlightType) -> FlightPage:
         self.calls.append(airport)
-        return []
+        return FlightPage(flights=[])
 
     async def get_flight_by_number(self, flight_number: str) -> list[Flight]:
         self.calls.append(flight_number)

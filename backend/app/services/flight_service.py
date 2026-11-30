@@ -5,8 +5,8 @@ from functools import partial
 
 from app.core.cache import TTLCache
 from app.models.flight import (
-    Flight,
     FlightLookupResponse,
+    FlightPage,
     FlightSnapshot,
     FlightsResponse,
     FlightType,
@@ -59,6 +59,8 @@ class FlightService:
             fetched_at=snapshot.fetched_at,
             cached=cached,
             flights=snapshot.flights,
+            truncated=snapshot.truncated,
+            total_available=snapshot.total_available,
         )
 
     async def get_flight_by_number(
@@ -68,7 +70,7 @@ class FlightService:
     ) -> FlightLookupResponse:
         snapshot, cached = await self._get_snapshot(
             f"lookup:{flight_number}",
-            lambda: self._provider.get_flight_by_number(flight_number),
+            partial(self._lookup_page, flight_number),
             before_upstream_call,
         )
         return FlightLookupResponse(
@@ -81,7 +83,7 @@ class FlightService:
     async def _get_snapshot(
         self,
         cache_key: str,
-        fetch: Callable[[], Awaitable[list[Flight]]],
+        fetch: Callable[[], Awaitable[FlightPage]],
         before_upstream_call: Callable[[], None] | None = None,
     ) -> tuple[FlightSnapshot, bool]:
         """Return the snapshot for ``cache_key`` and whether it came from cache.
@@ -117,7 +119,7 @@ class FlightService:
     def _start_fetch(
         self,
         cache_key: str,
-        fetch: Callable[[], Awaitable[list[Flight]]],
+        fetch: Callable[[], Awaitable[FlightPage]],
     ) -> asyncio.Task[FlightSnapshot]:
         """Start the provider call for ``cache_key`` in a task of its own.
 
@@ -132,15 +134,20 @@ class FlightService:
     async def _fetch_snapshot(
         self,
         cache_key: str,
-        fetch: Callable[[], Awaitable[list[Flight]]],
+        fetch: Callable[[], Awaitable[FlightPage]],
     ) -> FlightSnapshot:
         """Await ``fetch`` and cache its result with the time it completed.
 
         A failure propagates to the callers waiting on the task and nothing
         is cached.
         """
-        flights = await fetch()
-        snapshot = FlightSnapshot(flights=flights, fetched_at=self._now())
+        page = await fetch()
+        snapshot = FlightSnapshot(
+            flights=page.flights,
+            fetched_at=self._now(),
+            truncated=page.truncated,
+            total_available=page.total_available,
+        )
         self._cache.set(cache_key, snapshot)
         return snapshot
 
@@ -155,6 +162,11 @@ class FlightService:
             # all cancelled first nobody does, and asyncio would report "Task
             # exception was never retrieved"; reading it here prevents that.
             task.exception()
+
+    async def _lookup_page(self, flight_number: str) -> FlightPage:
+        # A flight number matches a handful of rows at most, so a lookup is
+        # never paged; wrapping it lets both kinds share one fetch path.
+        return FlightPage(flights=await self._provider.get_flight_by_number(flight_number))
 
     def _now(self) -> datetime:
         return datetime.now(timezone.utc) if self._clock is None else self._clock()

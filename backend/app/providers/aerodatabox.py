@@ -14,7 +14,7 @@ import httpx
 from pydantic import TypeAdapter, ValidationError
 
 from app.core.redaction import SecretRedactor
-from app.models.flight import Airport, Flight, FlightStatus, FlightType
+from app.models.flight import Airport, Flight, FlightPage, FlightStatus, FlightType
 from app.providers.base import FlightProvider, ProviderError, RateLimitError
 from app.providers.timezones import load_zone
 
@@ -128,7 +128,7 @@ class AeroDataBoxProvider(FlightProvider):
             "X-RapidAPI-Host": httpx.URL(self._base_url).host,
         }
 
-    async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
+    async def get_flights(self, airport: str, flight_type: FlightType) -> FlightPage:
         url = f"{self._base_url}/flights/airports/iata/{quote(airport, safe='')}"
         params = {
             "offsetMinutes": str(BOARD_OFFSET_MINUTES),
@@ -150,9 +150,11 @@ class AeroDataBoxProvider(FlightProvider):
             "withLocation": "false",
         }
 
+        # The board is a time window, not a paged list: everything in the
+        # window comes back in one response, so it is never truncated.
         payload = await self._fetch(url, params)
         if payload is None:
-            return []
+            return FlightPage(flights=[])
         if not isinstance(payload, dict):
             raise ProviderError("AeroDataBox returned an unexpected airport-board response")
 
@@ -166,7 +168,7 @@ class AeroDataBoxProvider(FlightProvider):
             else:
                 origin, destination = there, here
             flights.append(self._to_flight(_dict(raw), movement, origin, destination, flight_type))
-        return flights
+        return FlightPage(flights=flights)
 
     async def get_flight_by_number(self, flight_number: str) -> list[Flight]:
         url = f"{self._base_url}/flights/number/{quote(flight_number, safe='')}"

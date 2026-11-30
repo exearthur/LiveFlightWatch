@@ -49,7 +49,10 @@ def _provider(client: AsyncMock, base_url: str = BASE_URL) -> AeroDataBoxProvide
 def _get_flights(
     client: AsyncMock, airport: str = "JFK", flight_type: FlightType = "departures"
 ) -> list[Flight]:
-    return asyncio.run(_provider(client).get_flights(airport, flight_type))
+    page = asyncio.run(_provider(client).get_flights(airport, flight_type))
+    # The board is never paged, so no result is ever marked partial.
+    assert not page.truncated and page.total_available is None
+    return page.flights
 
 
 def _get_flight_by_number(client: AsyncMock, flight_number: str = "DL123") -> list[Flight]:

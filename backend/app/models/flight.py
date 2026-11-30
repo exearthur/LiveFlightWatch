@@ -45,6 +45,26 @@ class Flight(BaseModel):
 
 
 @dataclass(frozen=True)
+class FlightPage:
+    """What a provider returns for an airport board: the flights it sent, and
+    whether that is all of them.
+
+    AviationStack answers with one page of at most 100 rows and says how many
+    match in total; a busy hub has thousands. Fetching every page would spend
+    the monthly quota in one search, so the app shows the first page and says
+    it is partial instead (backend/README.md has the measurements).
+    """
+
+    flights: list[Flight]
+    # True when the provider holds more matching flights than it sent.
+    truncated: bool = False
+    # How many flights the provider says match, when it says. Counts every
+    # listing, codeshares included, so it is an upper bound on distinct
+    # departures or arrivals.
+    total_available: int | None = None
+
+
+@dataclass(frozen=True)
 class FlightSnapshot:
     """One provider result together with the moment it was fetched.
 
@@ -55,6 +75,8 @@ class FlightSnapshot:
 
     flights: list[Flight]
     fetched_at: datetime
+    truncated: bool = False
+    total_available: int | None = None
 
 
 class FlightsResponse(BaseModel):
@@ -63,6 +85,10 @@ class FlightsResponse(BaseModel):
     fetched_at: datetime
     cached: bool
     flights: list[Flight]
+    # True when the provider had more flights than it sent, so `flights` is
+    # only the first page; `total_available` is its count when it gives one.
+    truncated: bool = False
+    total_available: int | None = None
 
 
 class FlightLookupResponse(BaseModel):

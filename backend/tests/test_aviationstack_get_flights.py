@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
+from app.models.flight import FlightPage
 from app.providers.aviationstack import AviationStackProvider
 from app.providers.base import ProviderError, RateLimitError
 
@@ -80,4 +81,4 @@ def test_successful_response_returns_flights():
 
     result = _run_get_flights(response)
 
-    assert result == []
+    assert result == FlightPage(flights=[])

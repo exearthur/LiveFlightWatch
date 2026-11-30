@@ -45,6 +45,13 @@ export interface FlightsResponse {
   fetched_at: string;
   cached: boolean;
   flights: Flight[];
+  /**
+   * True when the provider had more flights than it sent, so `flights` is
+   * only its first page. Absent from responses older than the field.
+   */
+  truncated?: boolean;
+  /** The provider's count of matching listings (codeshares included), when given. */
+  total_available?: number | null;
 }
 
 export interface FlightLookupResponse {

@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from app.models.flight import Flight, FlightType
+from app.models.flight import Flight, FlightPage, FlightType
 
 
 class ProviderError(Exception):
@@ -23,7 +23,9 @@ class RateLimitError(ProviderError):
 
 class FlightProvider(ABC):
     @abstractmethod
-    async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
+    async def get_flights(self, airport: str, flight_type: FlightType) -> FlightPage:
+        """The airport's board. A provider that pages its results returns the
+        first page and marks it `truncated` when more exist."""
         raise NotImplementedError
 
     @abstractmethod
