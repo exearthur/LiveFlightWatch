@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.core.redaction import SecretRedactor
-from app.models.flight import Airport, Flight, FlightStatus, FlightType
+from app.models.flight import Airport, Flight, FlightPage, FlightStatus, FlightType
 from app.providers.base import FlightProvider, ProviderError, RateLimitError
 from app.providers.timezones import load_zone
 
@@ -74,6 +74,25 @@ def _to_instant(value: Any, zone: ZoneInfo | None) -> datetime | None:
     return parsed.replace(tzinfo=zone, fold=0).astimezone(timezone.utc)
 
 
+def _total_beyond_page(pagination: dict[str, Any] | None, rows: int) -> int | None:
+    """The provider's total when it says more rows match than this page
+    holds, else None.
+
+    The page ends at `offset` plus the rows actually received. A missing or
+    malformed `pagination` (or a `total` that is not a whole number) is read
+    as "nothing more": the board then shows what it has without a partial
+    notice, rather than failing.
+    """
+    if pagination is None:
+        return None
+    total, offset = pagination.get("total"), pagination.get("offset", 0)
+    if not isinstance(total, int) or isinstance(total, bool):
+        return None
+    if not isinstance(offset, int) or isinstance(offset, bool):
+        offset = 0
+    return total if total > offset + rows else None
+
+
 class AviationStackProvider(FlightProvider):
     def __init__(self, api_key: str, base_url: str, client: httpx.AsyncClient):
         self._api_key = api_key
@@ -85,20 +104,28 @@ class AviationStackProvider(FlightProvider):
         # request URL and of anything upstream that echoes the request.
         self._redactor = SecretRedactor([api_key])
 
-    async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
+    async def get_flights(self, airport: str, flight_type: FlightType) -> FlightPage:
         params = {"access_key": self._api_key}
         if flight_type == "departures":
             params["dep_iata"] = airport
         else:
             params["arr_iata"] = airport
 
-        raw_flights = await self._fetch(params)
-        return [self._to_flight(raw, flight_type) for raw in raw_flights]
+        # No `limit` or `offset` is sent, so this is the first page at the
+        # default size of 100, the most the free plan allows. Further pages
+        # would cost a call each (see FlightPage).
+        raw_flights, pagination = await self._fetch(params)
+        total = _total_beyond_page(pagination, len(raw_flights))
+        return FlightPage(
+            flights=[self._to_flight(raw, flight_type) for raw in raw_flights],
+            truncated=total is not None,
+            total_available=total,
+        )
 
     async def get_flight_by_number(self, flight_number: str) -> list[Flight]:
         params = {"access_key": self._api_key, "flight_iata": flight_number}
 
-        raw_flights = await self._fetch(params)
+        raw_flights, _ = await self._fetch(params)
         # A flight-number lookup isn't tied to a departures/arrivals leg the
         # way an airport search is, but Flight only has one set of
         # terminal/gate/status fields, so we normalize using the departure
@@ -106,7 +133,11 @@ class AviationStackProvider(FlightProvider):
         # lookups).
         return [self._to_flight(raw, "departures") for raw in raw_flights]
 
-    async def _fetch(self, params: dict[str, Any]) -> list[dict[str, Any]]:
+    async def _fetch(
+        self, params: dict[str, Any]
+    ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+        """The response's `data` rows, and its `pagination` object if it has
+        a well-formed one."""
         # Every message raised here ends up in the server log, never in a
         # response, and anything upstream-supplied in it (exception text,
         # error code, body) goes through the redactor first.
@@ -157,7 +188,8 @@ class AviationStackProvider(FlightProvider):
         if not isinstance(raw_flights, list):
             raise ProviderError(describe("AviationStack response missing 'data' list"))
 
-        return raw_flights
+        pagination = payload.get("pagination")
+        return raw_flights, pagination if isinstance(pagination, dict) else None
 
     def _to_flight(self, raw: dict[str, Any], flight_type: FlightType) -> Flight:
         departure = raw.get("departure") or {}

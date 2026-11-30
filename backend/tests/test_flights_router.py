@@ -9,6 +9,7 @@ from app.main import app
 from app.models.flight import (
     Flight,
     FlightLookupResponse,
+    FlightPage,
     FlightSnapshot,
     FlightsResponse,
     FlightType,
@@ -213,9 +214,9 @@ class _StubProvider(FlightProvider):
     def __init__(self) -> None:
         self.call_count = 0
 
-    async def get_flights(self, airport: str, flight_type: FlightType) -> list[Flight]:
+    async def get_flights(self, airport: str, flight_type: FlightType) -> FlightPage:
         self.call_count += 1
-        return []
+        return FlightPage(flights=[])
 
     async def get_flight_by_number(self, flight_number: str) -> list[Flight]:
         self.call_count += 1

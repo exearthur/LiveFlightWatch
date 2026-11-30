@@ -493,3 +493,36 @@ describe("Flights page — opening a board flight", () => {
     expect(mockedGetFlightByNumber).not.toHaveBeenCalled();
   });
 });
+
+describe("Flights page — partial boards", () => {
+  beforeEach(() => {
+    mockedGetFlights.mockReset();
+    mockedGetFlightByNumber.mockReset();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("says the list is partial when the provider truncated it", async () => {
+    mockedGetFlights.mockResolvedValue({ ...jfkDepartures, truncated: true, total_available: 4881 });
+    renderFlights();
+
+    setAirportInput("jfk");
+
+    // The loading radar is a status region too, so find the notice by its text.
+    expect(await screen.findByText("Partial list")).toBeInTheDocument();
+    expect(screen.getByText(/only its first 1 of 4,881 listings/)).toBeInTheDocument();
+  });
+
+  it("shows no partial notice for a complete board or an older response", async () => {
+    mockedGetFlights.mockResolvedValue(jfkDepartures);
+    renderFlights();
+
+    setAirportInput("jfk");
+
+    expect(await screen.findByText(/flights · updated/)).toBeInTheDocument();
+    expect(screen.queryByText("Partial list")).not.toBeInTheDocument();
+  });
+});

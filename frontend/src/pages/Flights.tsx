@@ -382,6 +382,11 @@ export default function Flights() {
               cached={data.cached}
               isFetching={isFetching}
               onRefresh={() => refetch()}
+              partial={
+                data.truncated
+                  ? { received: data.flights.length, total: data.total_available ?? null }
+                  : undefined
+              }
               favorite={{ isFavorite: currentIsFavorite, onToggle: handleToggleFavorite }}
             />
           )}
