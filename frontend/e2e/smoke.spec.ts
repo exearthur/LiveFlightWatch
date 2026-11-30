@@ -117,7 +117,9 @@ test("a saved favorite appears on the Favorites page and reopens the search", as
   await page.reload();
   await expect(favorites).toHaveCount(1);
 
-  await favorites.getByRole("link").click();
+  // A corner of the row's padding, outside the link's text: the link is
+  // stretched over the whole row, so this opens it too.
+  await favorites.click({ position: { x: 4, y: 4 } });
 
   // The saved search comes back with its filter applied and marked as saved.
   await expectFlights(page, ["DL402", "DL88"]);
