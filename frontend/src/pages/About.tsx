@@ -98,8 +98,8 @@ export default function About() {
         <ol className="mt-8">
           <Stop code="YOU" title="Your browser">
             The React app keeps your search in the address bar, so you can share it or go back to
-            it. It asks for fresh data every 45 seconds while a board is open, and keeps your
-            favorites in this browser, not on a server.
+            it. While a board is open it asks again the moment the API says the data has expired,
+            and keeps your favorites in this browser, not on a server.
           </Stop>
           <Stop code="LFW" title="The LiveFlightWatch API">
             A small FastAPI service that holds the API keys and remembers each board for five

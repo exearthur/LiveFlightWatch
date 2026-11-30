@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { ApiError, getAirports, getPosition } from "@/lib/api";
+import { getAirports, getPosition } from "@/lib/api";
+import { isRateLimitError } from "@/lib/polling";
 
 const CALLSIGN_PATTERN = /^[A-Za-z]{3}[0-9]{1,4}[A-Za-z]{0,2}$/;
 
@@ -19,10 +20,8 @@ export function usePosition(callsign: string | null | undefined, enabled: boolea
     queryKey: ["position", code],
     queryFn: () => getPosition(code),
     enabled: enabled && CALLSIGN_PATTERN.test(code),
-    refetchInterval: (query) =>
-      query.state.error instanceof ApiError && query.state.error.status === 429 ? false : POLL_MS,
-    retry: (failureCount, error) =>
-      !(error instanceof ApiError && error.status === 429) && failureCount < 2,
+    refetchInterval: (query) => (isRateLimitError(query.state.error) ? false : POLL_MS),
+    retry: (failureCount, error) => !isRateLimitError(error) && failureCount < 2,
   });
 }
 

@@ -22,7 +22,7 @@ This is a guess for a portfolio demo. Vercel Web Analytics is already installed,
 - Visitors never share a cached board, because they arrive at different times and look at different airports. This is the worst case for the cache.
 - In addition, somebody keeps one board open for an hour a day (the owner demoing it, a tab left visible).
 
-The frontend polls every 45 seconds, but only the first request after the TTL expires reaches the provider. A visit shorter than the TTL costs one call per board whatever the TTL is. A board held open costs `3600 / TTL` calls an hour.
+The frontend refetches when the response's `expires_at` says the cached data has expired (every 45 seconds before LFW-12), and only the first request after the TTL expires reaches the provider. A visit shorter than the TTL costs one call per board whatever the TTL is. A board held open costs `3600 / TTL` calls an hour.
 
 ```
 calls per month = 300 visits x (2 boards + 0.25 lookups) + 30 hours x (3600 / TTL)

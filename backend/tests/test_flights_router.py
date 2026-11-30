@@ -97,6 +97,7 @@ def test_valid_request_returns_flights_response(monkeypatch):
         fetched_at=datetime.now(timezone.utc),
         cached=False,
         flights=[],
+        expires_at=datetime.now(timezone.utc),
     )
     fake_service = _FakeService(response=sample_response)
     _use_service(monkeypatch, fake_service)
@@ -122,6 +123,7 @@ def test_flight_type_defaults_to_departures(monkeypatch):
                 fetched_at=datetime.now(timezone.utc),
                 cached=False,
                 flights=[],
+                expires_at=datetime.now(timezone.utc),
             )
 
     _use_service(monkeypatch, RecordingService())
@@ -175,6 +177,7 @@ def test_lookup_valid_request_returns_flight_lookup_response(monkeypatch):
         fetched_at=datetime.now(timezone.utc),
         cached=False,
         flights=[],
+        expires_at=datetime.now(timezone.utc),
     )
     fake_service = _FakeService(response=sample_response)
     _use_service(monkeypatch, fake_service)
@@ -195,6 +198,7 @@ def test_lookup_with_no_matching_flights_returns_200_with_empty_list(monkeypatch
         fetched_at=datetime.now(timezone.utc),
         cached=False,
         flights=[],
+        expires_at=datetime.now(timezone.utc),
     )
     fake_service = _FakeService(response=sample_response)
     _use_service(monkeypatch, fake_service)

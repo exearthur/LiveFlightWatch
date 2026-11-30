@@ -52,6 +52,11 @@ class TTLCache(Generic[T]):
     def max_entries(self) -> int:
         return self._max_entries
 
+    @property
+    def ttl_seconds(self) -> int:
+        """How long a stored value is served by ``get``, from when it was set."""
+        return self._ttl_seconds
+
     def __len__(self) -> int:
         """Number of stored entries, including expired ones not yet evicted."""
         return len(self._store)
