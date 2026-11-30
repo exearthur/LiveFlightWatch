@@ -1,0 +1,4 @@
+# Load-test tools (LFW-13), kept out of requirements-dev.txt so CI does not
+# install Locust and its gevent stack. Install on top of the app's own:
+#   pip install -r requirements-dev.txt -r loadtest/requirements.txt
+locust==2.47.0
