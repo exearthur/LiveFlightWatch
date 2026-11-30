@@ -145,6 +145,27 @@ line httpx logs for every upstream call, which for AviationStack would
 otherwise contain `access_key=<your key>`. The app adds no log handlers or
 formats of its own; it uses whatever uvicorn or the host has configured.
 
+### After a rate limit: cooldown and stale data
+
+When the provider reports its rate limit or quota, the flight service stops
+calling it for `PROVIDER_COOLDOWN_SECONDS` (default 900). Every request in
+that window that the fresh cache cannot answer is served without a provider
+call:
+
+- If the cache still holds an expired result for it, that result comes back
+  with `"stale": true`, `"cached": true` and its original `fetched_at`. The
+  board then says it is showing the last known data. Expired results stay in
+  the cache for this, but they are still the first to be evicted when the
+  cache is full.
+- Otherwise the response is the usual provider `429`, plus a `Retry-After`
+  header with the seconds left in the cooldown.
+
+The request that hits the limit gets the same treatment, so a visitor sees
+stale data rather than an error whenever there is some. These requests do not
+count against the per-client provider-call allowance, since none reaches the
+provider. Other provider failures (a `502`) start no cooldown. The cooldown is
+held in memory, so it is per process, like the cache.
+
 ## Running tests
 
 ```

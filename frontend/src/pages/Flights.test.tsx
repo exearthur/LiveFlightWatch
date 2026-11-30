@@ -526,3 +526,38 @@ describe("Flights page — partial boards", () => {
     expect(screen.queryByText("Partial list")).not.toBeInTheDocument();
   });
 });
+
+describe("Flights page — stale data", () => {
+  beforeEach(() => {
+    mockedGetFlights.mockReset();
+    mockedGetFlightByNumber.mockReset();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("tells the viewer an airport board is the last known data", async () => {
+    mockedGetFlights.mockResolvedValue({ ...jfkDepartures, cached: true, stale: true });
+    renderFlights();
+
+    setAirportInput("jfk");
+
+    expect(await screen.findByText("Showing last known data")).toBeInTheDocument();
+  });
+
+  it("tells the viewer a flight-number lookup is the last known data", async () => {
+    mockedGetFlightByNumber.mockResolvedValue({
+      flight_number: "AA100",
+      fetched_at: new Date().toISOString(),
+      cached: true,
+      stale: true,
+      flights: jfkDepartures.flights,
+    });
+    renderFlights("/?mode=flight&flight=AA100");
+
+    expect(await screen.findByText("Showing last known data")).toBeInTheDocument();
+  });
+});
+

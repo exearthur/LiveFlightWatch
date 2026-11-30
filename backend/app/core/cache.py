@@ -25,8 +25,13 @@ class TTLCache(Generic[T]):
     exactly one entry first. The victim is the least recently used entry that
     has already expired, or the least recently used entry overall when none
     has. A ``get`` hit and any ``set`` count as use. Expired entries are
-    otherwise left in place until they are read or their slot is needed, so
-    they always count towards ``max_entries``.
+    otherwise left in place until their slot is needed, so they always count
+    towards ``max_entries``.
+
+    ``get`` never returns an expired value, but it does not delete one
+    either: ``get_stale`` can still read it. That is what lets the flight
+    service answer with the last known data when the provider refuses to
+    serve fresh data (LFW-3).
     """
 
     def __init__(
@@ -56,10 +61,16 @@ class TTLCache(Generic[T]):
         if entry is None:
             return None
         if self._now() >= entry.expires_at:
-            del self._store[key]
             return None
         self._store.move_to_end(key)
         return entry.value
+
+    def get_stale(self, key: str) -> T | None:
+        """The value stored for ``key``, expired or not, or None if there is
+        none. Does not count as use: an entry kept only as a fallback should
+        stay first in line for eviction."""
+        entry = self._store.get(key)
+        return entry.value if entry is not None else None
 
     def set(self, key: str, value: T) -> None:
         now = self._now()

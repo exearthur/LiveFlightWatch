@@ -12,6 +12,11 @@ interface FlightsResultsHeaderProps {
   /** ISO timestamp of when the shown data was fetched. */
   fetchedAt: string;
   cached: boolean;
+  /**
+   * The data is out of date and was served because the provider is refusing
+   * calls for now; the header says it is the last known data.
+   */
+  stale?: boolean;
   isFetching: boolean;
   onRefresh: () => void;
   /**
@@ -51,6 +56,7 @@ export function FlightsResultsHeader({
   countLabel,
   fetchedAt,
   cached,
+  stale = false,
   isFetching,
   onRefresh,
   partial,
@@ -63,8 +69,17 @@ export function FlightsResultsHeader({
       <span aria-live="polite">
         <span className="font-mono font-semibold text-board-ink">{count}</span> {countLabel} ·
         updated {timeAgo(fetchedAt, now)}
-        {cached && " (cached)"}
+        {cached && !stale && " (cached)"}
       </span>
+      {stale && (
+        <span
+          role="status"
+          className="rounded-sm border border-board-amber/60 px-1.5 py-0.5 font-mono text-xs uppercase tracking-wide text-board-amber"
+          title="The flight-data provider's request limit has been reached, so this is the last data fetched before that. It will refresh once the provider is available again."
+        >
+          Showing last known data
+        </span>
+      )}
       {partial && (
         <span
           role="status"

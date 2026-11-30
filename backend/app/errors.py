@@ -63,7 +63,10 @@ def register_error_handlers(app: FastAPI, redactor: SecretRedactor) -> None:
             status_code,
             redactor.redact(str(exc)),
         )
-        return JSONResponse(status_code=status_code, content={"detail": detail})
+        headers = None
+        if isinstance(exc, RateLimitError) and exc.retry_after_seconds is not None:
+            headers = {"Retry-After": str(max(1, math.ceil(exc.retry_after_seconds)))}
+        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=headers)
 
     async def handle_unknown_airport(request: Request, exc: Exception) -> JSONResponse:
         assert isinstance(exc, UnknownAirportCodeError)

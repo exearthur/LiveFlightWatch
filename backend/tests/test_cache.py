@@ -42,7 +42,10 @@ def test_expired_entry_returns_none():
         assert cache.get("key") is None
 
 
-def test_expired_entry_is_evicted_from_store():
+def test_expired_entry_is_hidden_from_get_but_kept_for_stale_reads():
+    # LFW-3 changed this deliberately: reading an expired entry used to
+    # delete it, which threw away the data the app now falls back on when
+    # the provider is refusing calls.
     cache: TTLCache[str] = TTLCache(ttl_seconds=10)
 
     with patch("app.core.cache.time.monotonic") as mock_monotonic:
@@ -51,8 +54,31 @@ def test_expired_entry_is_evicted_from_store():
 
         mock_monotonic.return_value = 2_000.0
         assert cache.get("key") is None
-        # entry should have been removed, not just reported as missing
-        assert "key" not in cache._store
+        assert cache.get_stale("key") == "value"
+        assert len(cache) == 1
+
+
+def test_get_stale_returns_fresh_values_and_none_for_unknown_keys():
+    cache: TTLCache[str] = TTLCache(ttl_seconds=10, clock=FakeClock())
+    cache.set("key", "value")
+
+    assert cache.get_stale("key") == "value"
+    assert cache.get_stale("other") is None
+
+
+def test_stale_reads_do_not_save_an_entry_from_eviction():
+    clock = FakeClock()
+    cache: TTLCache[str] = TTLCache(ttl_seconds=10, max_entries=2, clock=clock)
+    cache.set("old", "1")
+    clock.advance(1)
+    cache.set("new", "2")
+
+    assert cache.get_stale("old") == "1"
+    cache.set("third", "3")
+
+    # "old" was still least recently used, so it made room.
+    assert cache.get_stale("old") is None
+    assert cache.get_stale("new") == "2"
 
 
 class FakeClock:
@@ -246,6 +272,7 @@ def test_expired_entry_is_kept_while_there_is_room() -> None:
     # writes do not sweep: the expired entry still occupies a slot...
     assert "a" in cache._store
     assert len(cache) == 2
-    # ...but it is never returned, and reading it drops it
+    # ...and it is never returned by get, though it stays for get_stale
     assert cache.get("a") is None
-    assert len(cache) == 1
+    assert len(cache) == 2
+    assert cache.get_stale("a") == "1"

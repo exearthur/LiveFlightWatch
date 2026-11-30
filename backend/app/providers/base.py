@@ -18,7 +18,15 @@ class ProviderError(Exception):
 class RateLimitError(ProviderError):
     """Raised when the upstream provider reports its rate limit or usage
     quota has been exceeded, so callers can surface a distinct, actionable
-    message instead of a generic upstream failure."""
+    message instead of a generic upstream failure.
+
+    `retry_after_seconds`, when set, is how long the app will refuse to call
+    the provider again; the error handler sends it as a Retry-After header.
+    """
+
+    def __init__(self, message: str, retry_after_seconds: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
 
 
 class FlightProvider(ABC):
